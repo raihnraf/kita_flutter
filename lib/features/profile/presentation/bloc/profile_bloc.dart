@@ -1,0 +1,32 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../domain/models/user.dart';
+import '../../domain/repositories/profile_repository.dart';
+
+part 'profile_event.dart';
+part 'profile_state.dart';
+
+class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
+  ProfileBloc({required ProfileRepository profileRepository})
+      : _profileRepository = profileRepository,
+        super(const ProfileInitial()) {
+    on<ProfileRequested>(_onRequested);
+  }
+
+  final ProfileRepository _profileRepository;
+
+  Future<void> _onRequested(
+    ProfileRequested event,
+    Emitter<ProfileState> emit,
+  ) async {
+    emit(const ProfileLoading());
+    try {
+      final user = await _profileRepository.getProfile();
+      emit(ProfileReady(user: user));
+    } catch (e) {
+      emit(ProfileError(message: e.toString()));
+    }
+  }
+}

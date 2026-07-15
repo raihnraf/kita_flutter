@@ -7,10 +7,13 @@ class AuthRepositoryImpl implements AuthRepository {
     required AuthRemoteDataSource remoteDataSource,
     required SecureStorageService storageService,
   })  : _remoteDataSource = remoteDataSource,
-       _storageService = storageService;
+        _storageService = storageService;
 
   final AuthRemoteDataSource _remoteDataSource;
   final SecureStorageService _storageService;
+
+  @override
+  Stream<void> get onSessionExpired => _storageService.onSessionExpired;
 
   @override
   Future<bool> isAuthenticated() async {

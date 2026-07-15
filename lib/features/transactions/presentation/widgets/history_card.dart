@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
+import '../../../../core/widgets/book_cover_widget.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../domain/models/transaction.dart';
 
@@ -35,47 +36,64 @@ class HistoryCard extends StatelessWidget {
           ],
         ),
         padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            SizedBox(
+              width: 72,
+              height: 104,
+              child: BookCoverWidget(
+                titleInitial: transaction.book.titleInitial,
+                coverUrl: transaction.book.coverUrl,
+                borderRadius: 8,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Text(
-                        transaction.book.title,
-                        style: textTheme.titleMedium?.copyWith(
-                          decoration: isCancelled
-                              ? TextDecoration.lineThrough
-                              : null,
-                          decorationColor: AppColors.onSurfaceVariant,
+                      Expanded(
+                        child: Text(
+                          transaction.book.title,
+                          style: textTheme.titleMedium?.copyWith(
+                            decoration: isCancelled
+                                ? TextDecoration.lineThrough
+                                : null,
+                            decorationColor: AppColors.onSurfaceVariant,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        transaction.book.author,
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: AppColors.onSurfaceVariant,
-                        ),
-                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      StatusBadge(status: transaction.status),
                     ],
                   ),
-                ),
-                StatusBadge(status: transaction.status),
-              ],
-            ),
-            if (_hasDetailRow) ...[
-              const SizedBox(height: AppSpacing.sm),
-              const Divider(
-                height: 1,
-                color: AppColors.surfaceVariant,
+                  const SizedBox(height: 2),
+                  Text(
+                    transaction.book.author,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (_hasDetailRow) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    const Divider(
+                      height: 1,
+                      color: AppColors.surfaceVariant,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    _buildDetailRow(textTheme),
+                  ],
+                ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-              _buildDetailRow(textTheme),
-            ],
+            ),
           ],
         ),
       ),
@@ -84,6 +102,7 @@ class HistoryCard extends StatelessWidget {
 
   bool get _hasDetailRow {
     switch (transaction.status) {
+      case TransactionStatus.active:
       case TransactionStatus.returned:
       case TransactionStatus.returnedLate:
       case TransactionStatus.pending:
@@ -95,6 +114,11 @@ class HistoryCard extends StatelessWidget {
 
   Widget _buildDetailRow(TextTheme textTheme) {
     switch (transaction.status) {
+      case TransactionStatus.active:
+        return _ActiveInfoRow(
+          borrowDate: transaction.borrowDate,
+          dueDate: transaction.dueDate,
+        );
       case TransactionStatus.returned:
         return _DateRangeRow(
           borrowDate: transaction.borrowDate,
@@ -118,6 +142,46 @@ class HistoryCard extends StatelessWidget {
   }
 }
 
+class _ActiveInfoRow extends StatelessWidget {
+  const _ActiveInfoRow({this.borrowDate, this.dueDate});
+
+  final DateTime? borrowDate;
+  final DateTime? dueDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Dipinjam: ${_fmtDate(borrowDate)}',
+          style: textTheme.labelSmall?.copyWith(
+            color: AppColors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Jatuh tempo: ${_fmtDate(dueDate)}',
+          style: textTheme.labelSmall?.copyWith(
+            color: AppColors.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _fmtDate(DateTime? d) {
+    if (d == null) return '--';
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    ];
+    return '${d.day} ${months[d.month - 1]} ${d.year}';
+  }
+}
+
 class _DateRangeRow extends StatelessWidget {
   const _DateRangeRow({this.borrowDate, this.returnDate});
 
@@ -128,8 +192,8 @@ class _DateRangeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Dipinjam: ${_fmtDate(borrowDate)}',
@@ -137,6 +201,7 @@ class _DateRangeRow extends StatelessWidget {
             color: AppColors.onSurfaceVariant,
           ),
         ),
+        const SizedBox(height: 4),
         Text(
           'Kembali: ${_fmtDate(returnDate)}',
           style: textTheme.labelSmall?.copyWith(

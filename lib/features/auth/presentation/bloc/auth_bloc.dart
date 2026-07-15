@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/repositories/auth_repository.dart';
@@ -15,9 +16,28 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthRegisterRequested>(_onRegisterRequested);
     on<AuthLogoutRequested>(_onLogoutRequested);
+    on<AuthSessionExpired>(_onSessionExpired);
+
+    _sessionSubscription = _authRepository.onSessionExpired.listen((_) {
+      add(const AuthSessionExpired());
+    });
   }
 
   final AuthRepository _authRepository;
+  StreamSubscription<void>? _sessionSubscription;
+
+  @override
+  Future<void> close() {
+    _sessionSubscription?.cancel();
+    return super.close();
+  }
+
+  void _onSessionExpired(
+    AuthSessionExpired event,
+    Emitter<AuthState> emit,
+  ) {
+    emit(const Unauthenticated());
+  }
 
   Future<void> _onCheckRequested(
     AuthCheckRequested event,

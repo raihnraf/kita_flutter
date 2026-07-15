@@ -51,17 +51,7 @@ class _HistoryViewState extends State<_HistoryView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.menu),
-          onPressed: () {},
-        ),
         title: const Text('PustakaLite'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () {},
-          ),
-        ],
       ),
       body: BlocBuilder<HistoryBloc, HistoryState>(
         builder: (context, state) {

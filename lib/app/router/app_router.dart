@@ -38,8 +38,16 @@ class AppRouter {
           location == '/login' ||
           location == '/register';
 
-      if (!_authNotifier.isAuthenticated && !isPublic) {
-        return '/login';
+      final isAuthenticated = _authNotifier.isAuthenticated;
+
+      if (!isAuthenticated) {
+        if (!isPublic) {
+          return '/login';
+        }
+      } else {
+        if (location == '/login' || location == '/register') {
+          return '/catalog';
+        }
       }
       return null;
     },

@@ -16,12 +16,12 @@ class TransactionDTO {
     return TransactionDTO(
       id: '${json['id']}',
       status: json['status'] as String? ?? '',
-      bookSnapshot: json['book_snapshot'] != null
-          ? BookDTO.fromJson(json['book_snapshot'] as Map<String, dynamic>)
+      bookSnapshot: (json['book'] ?? json['book_snapshot']) != null
+          ? BookDTO.fromJson((json['book'] ?? json['book_snapshot']) as Map<String, dynamic>)
           : null,
-      borrowDate: json['borrow_date'] as String?,
-      dueDate: json['due_date'] as String?,
-      returnDate: json['return_date'] as String?,
+      borrowDate: (json['borrow_date'] ?? json['borrowed_at']) as String?,
+      dueDate: (json['due_date'] ?? json['due_at']) as String?,
+      returnDate: (json['return_date'] ?? json['returned_at']) as String?,
       fineAmountCents: json['fine_amount_cents'] as int?,
       lateDays: json['late_days'] as int?,
     );

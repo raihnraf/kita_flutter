@@ -26,7 +26,6 @@ class AuthInterceptor extends QueuedInterceptor {
     RequestInterceptorHandler handler,
   ) async {
     final path = options.path;
-    // Skip token injection for login/register endpoints
     if (path.contains('/api/v1/auth/token') || path.contains('/api/v1/auth/register')) {
       return handler.next(options);
     }
@@ -43,14 +42,12 @@ class AuthInterceptor extends QueuedInterceptor {
     if (err.response?.statusCode == 401) {
       final requestOptions = err.requestOptions;
 
-      // If the error was already from a token request, don't try to refresh (prevents infinite loop)
       if (requestOptions.path.contains('/api/v1/auth/token')) {
         return handler.next(err);
       }
 
       final refreshToken = await _storageService.readRefreshToken();
       if (refreshToken == null || refreshToken.isEmpty) {
-        // No refresh token available, session is dead. Clear session.
         await _storageService.clearSession();
         return handler.next(err);
       }
@@ -69,7 +66,8 @@ class AuthInterceptor extends QueuedInterceptor {
           ),
         );
 
-        final data = response.data as Map<String, dynamic>;
+        final raw = response.data as Map<String, dynamic>;
+        final data = raw['data'] as Map<String, dynamic>;
         final newAccessToken = data['access_token'] as String;
         final newRefreshToken = data['refresh_token'] as String?;
 
@@ -78,10 +76,8 @@ class AuthInterceptor extends QueuedInterceptor {
           await _storageService.writeRefreshToken(newRefreshToken);
         }
 
-        // Retry the original request with the new token
         requestOptions.headers['Authorization'] = 'Bearer $newAccessToken';
 
-        // Re-execute request using a clean request call to avoid looping back to interceptor onError
         final responseRetry = await _refreshDio.requestUri(
           requestOptions.uri,
           data: requestOptions.data,
@@ -94,7 +90,6 @@ class AuthInterceptor extends QueuedInterceptor {
 
         return handler.resolve(responseRetry);
       } catch (e) {
-        // Refresh failed, clear session
         await _storageService.clearSession();
         return handler.next(err);
       }

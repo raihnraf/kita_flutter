@@ -10,18 +10,18 @@ class BackendEnvironment extends Equatable {
   });
 
   factory BackendEnvironment.fromDartDefine() {
+    const hostVal = String.fromEnvironment('API_HOST', defaultValue: 'localhost');
+    const identityPortVal = int.fromEnvironment('IDENTITY_PORT', defaultValue: 3000);
+    const bookPortVal = int.fromEnvironment('BOOK_PORT', defaultValue: 3001);
+    const transactionPortVal = int.fromEnvironment('TRANSACTION_PORT', defaultValue: 3002);
+    const schemeVal = String.fromEnvironment('API_SCHEME', defaultValue: 'http');
+
     return const BackendEnvironment(
-      host: String.fromEnvironment('API_HOST', defaultValue: 'localhost'),
-      identityPort: int.fromEnvironment(
-        'IDENTITY_PORT',
-        defaultValue: 3000,
-      ),
-      bookPort: int.fromEnvironment('BOOK_PORT', defaultValue: 3001),
-      transactionPort: int.fromEnvironment(
-        'TRANSACTION_PORT',
-        defaultValue: 3002,
-      ),
-      scheme: String.fromEnvironment('API_SCHEME', defaultValue: 'http'),
+      host: hostVal,
+      identityPort: identityPortVal,
+      bookPort: bookPortVal,
+      transactionPort: transactionPortVal,
+      scheme: schemeVal,
     );
   }
 

@@ -36,6 +36,7 @@ class _CatalogView extends StatefulWidget {
 class _CatalogViewState extends State<_CatalogView> {
   String _selectedCategory = 'Semua';
   final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
   Timer? _debounce;
   DashboardRefreshNotifier? _refreshNotifier;
 
@@ -53,6 +54,7 @@ class _CatalogViewState extends State<_CatalogView> {
     _refreshNotifier?.removeListener(_onRefresh);
     _debounce?.cancel();
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -75,9 +77,66 @@ class _CatalogViewState extends State<_CatalogView> {
   Future<void> _onRefresh() async {
     _debounce?.cancel();
     final query = _searchController.text;
-    _dispatchLoad(
+    final bloc = context.read<CatalogBloc>();
+    bloc.add(CatalogLoaded(
       query: query.isNotEmpty ? query : null,
       category: _selectedCategory != 'Semua' ? _selectedCategory : null,
+    ));
+    await bloc.stream.firstWhere((s) => s is! CatalogLoading);
+  }
+
+  void _showSortSheet(BuildContext context, BookSortMode currentMode) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.xs,
+                  ),
+                  child: Text(
+                    'Urutkan',
+                    style: Theme.of(sheetContext).textTheme.titleMedium,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ...BookSortMode.values.map((mode) {
+                  final isActive = currentMode == mode;
+                  return ListTile(
+                    leading: isActive
+                        ? const Icon(Icons.check, color: AppColors.primary)
+                        : const SizedBox(width: 24),
+                    title: Text(mode.label),
+                    titleTextStyle:
+                        Theme.of(sheetContext).textTheme.bodyLarge?.copyWith(
+                              color: isActive
+                                  ? AppColors.primary
+                                  : AppColors.onSurface,
+                            ),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      context
+                          .read<CatalogBloc>()
+                          .add(CatalogSortChanged(sortMode: mode));
+                    },
+                  );
+                }),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -85,17 +144,7 @@ class _CatalogViewState extends State<_CatalogView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.menu),
-          onPressed: () {},
-        ),
         title: const Text('PustakaLite'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () {},
-          ),
-        ],
       ),
       body: Column(
         children: [
@@ -111,6 +160,7 @@ class _CatalogViewState extends State<_CatalogView> {
                 Expanded(
                   child: TextField(
                     controller: _searchController,
+                    focusNode: _searchFocusNode,
                     decoration: const InputDecoration(
                       hintText: 'Cari judul, penulis...',
                       prefixIcon: Icon(
@@ -155,38 +205,56 @@ class _CatalogViewState extends State<_CatalogView> {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.secondaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.tune,
-                    color: AppColors.onSecondaryContainer,
-                  ),
+                BlocBuilder<CatalogBloc, CatalogState>(
+                  builder: (context, state) {
+                    final sortMode = state is CatalogReady
+                        ? state.sortMode
+                        : BookSortMode.default_;
+                    return InkWell(
+                      onTap: () => _showSortSheet(context, sortMode),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: sortMode != BookSortMode.default_
+                              ? AppColors.primaryContainer
+                              : AppColors.secondaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.tune,
+                          color: sortMode != BookSortMode.default_
+                              ? AppColors.onPrimaryContainer
+                              : AppColors.onSecondaryContainer,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
           ),
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              children: [
-                _buildCategoryChip(context, 'Semua'),
-                const SizedBox(width: AppSpacing.xs),
-                _buildCategoryChip(context, 'Fiksi'),
-                const SizedBox(width: AppSpacing.xs),
-                _buildCategoryChip(context, 'Sains'),
-                const SizedBox(width: AppSpacing.xs),
-                _buildCategoryChip(context, 'Sejarah'),
-                const SizedBox(width: AppSpacing.xs),
-                _buildCategoryChip(context, 'Biografi'),
-              ],
-            ),
+          BlocBuilder<CatalogBloc, CatalogState>(
+            builder: (context, state) {
+              final categories = ['Semua', ...state.categories];
+
+              return SizedBox(
+                height: 44,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  children: [
+                    for (int i = 0; i < categories.length; i++) ...[
+                      if (i > 0) const SizedBox(width: AppSpacing.xs),
+                      _buildCategoryChip(
+                          context, categories.elementAt(i)),
+                    ],
+                  ],
+                ),
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.md),
           Expanded(
@@ -197,52 +265,57 @@ class _CatalogViewState extends State<_CatalogView> {
                   CatalogLoading() => const Center(
                       child: CircularProgressIndicator(),
                     ),
-                  CatalogReady(:final books, :final total) => books.isEmpty
-                      ? _buildEmptyState()
-                      : RefreshIndicator(
-                          onRefresh: _onRefresh,
-                          child: ListView.separated(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                            ),
-                            itemCount: books.length + 1,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: AppSpacing.md),
-                            itemBuilder: (context, index) {
-                              if (index == 0) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(
-                                    top: AppSpacing.sm,
-                                    bottom: AppSpacing.xs,
-                                  ),
-                                  child: Text(
-                                    'Menampilkan ${books.length} dari $total buku',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(
-                                          color: AppColors.onSurfaceVariant,
-                                        ),
-                                  ),
-                                );
-                              }
-                              final book = books[index - 1];
-                              return BookCard(
-                                book: book,
-                                onTap: () => _openDetail(context, book),
-                                onBorrow: book.isAvailable
-                                    ? () => _openDetail(context, book)
-                                    : null,
-                              );
-                            },
-                          ),
-                        ),
-                  CatalogError(:final message) => _buildErrorState(message),
+                  CatalogReady(:final books, :final total) =>
+                    _buildBookList(context, books, total),
+                  CatalogError(:final message) =>
+                    _buildErrorState(message),
                 };
               },
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildBookList(
+    BuildContext context,
+    List<Book> books,
+    int total,
+  ) {
+    if (books.isEmpty) {
+      return _buildEmptyState();
+    }
+
+    return RefreshIndicator(
+      onRefresh: _onRefresh,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        itemCount: books.length + 1,
+        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(
+                top: AppSpacing.sm,
+                bottom: AppSpacing.xs,
+              ),
+              child: Text(
+                'Menampilkan ${books.length} dari $total buku',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
+              ),
+            );
+          }
+          final book = books[index - 1];
+          return BookCard(
+            book: book,
+            onTap: () => _openDetail(context, book),
+            onBorrow:
+                book.isAvailable ? () => _openDetail(context, book) : null,
+          );
+        },
       ),
     );
   }
@@ -262,9 +335,12 @@ class _CatalogViewState extends State<_CatalogView> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         decoration: BoxDecoration(
-          color: isActive ? AppColors.primaryContainer : AppColors.surface,
+          color:
+              isActive ? AppColors.primaryContainer : AppColors.surface,
           borderRadius: BorderRadius.circular(8),
-          border: isActive ? null : Border.all(color: AppColors.outlineVariant),
+          border: isActive
+              ? null
+              : Border.all(color: AppColors.outlineVariant),
           boxShadow: isActive
               ? const [
                   BoxShadow(
@@ -362,4 +438,3 @@ class _CatalogViewState extends State<_CatalogView> {
     );
   }
 }
-

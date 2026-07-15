@@ -1,13 +1,17 @@
+import 'dart:async';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class SecureStorageService {
-  const SecureStorageService({FlutterSecureStorage? storage})
+  SecureStorageService({FlutterSecureStorage? storage})
     : _storage = storage ?? const FlutterSecureStorage();
 
   static const accessTokenKey = 'access_token';
   static const refreshTokenKey = 'refresh_token';
 
   final FlutterSecureStorage _storage;
+  final _sessionExpiredController = StreamController<void>.broadcast();
+
+  Stream<void> get onSessionExpired => _sessionExpiredController.stream;
 
   Future<String?> readAccessToken() {
     return _storage.read(key: accessTokenKey);
@@ -25,7 +29,8 @@ class SecureStorageService {
     return _storage.write(key: refreshTokenKey, value: value);
   }
 
-  Future<void> clearSession() {
-    return _storage.deleteAll();
+  Future<void> clearSession() async {
+    await _storage.deleteAll();
+    _sessionExpiredController.add(null);
   }
 }

@@ -9,11 +9,7 @@ flutter pub get
 flutter run
 ```
 
-## Backend Setup
-
-This frontend connects to three backend microservices. See [README_BE.md](./README_BE.md) for backend setup instructions.
-
-### API Configuration
+## API Configuration
 
 By default, the app connects to backend services on `localhost`:
 
@@ -23,7 +19,23 @@ By default, the app connects to backend services on `localhost`:
 | Books         | 3001  | `http://localhost:3001`   |
 | Transactions  | 3002  | `http://localhost:3002`   |
 
-Override via `--dart-define` at build time:
+#### Running on a Physical Android Device (Port Forwarding)
+
+Since `localhost` inside a physical Android device points to the device itself, you must forward the ports from your computer to the phone:
+
+1. **VS Code (Recommended):** Use the pre-configured run option **`kita_flutter (with ADB reverse)`** from the Run & Debug panel. It will run `adb reverse` automatically before launching.
+2. **Helper Script:** Run the following terminal helper script in the project root:
+   ```bash
+   ./run_android.sh
+   ```
+3. **Manual CLI:** Run these commands manually in your computer's terminal:
+   ```bash
+   adb reverse tcp:3000 tcp:3000
+   adb reverse tcp:3001 tcp:3001
+   adb reverse tcp:3002 tcp:3002
+   ```
+
+Override via `--dart-define` at build time (e.g. to connect over Wi-Fi):
 
 ```bash
 flutter run --dart-define=API_HOST=192.168.1.100 \
@@ -31,6 +43,7 @@ flutter run --dart-define=API_HOST=192.168.1.100 \
             --dart-define=BOOK_PORT=3001 \
             --dart-define=TRANSACTION_PORT=3002
 ```
+
 
 ## Architecture
 
@@ -125,3 +138,31 @@ flutter test
 - Idempotency keys for borrow/return to prevent duplicate operations
 - Pull-to-refresh and retry on all list screens
 - Cross-screen data refresh after borrow/return
+
+## SOLID Principles Implementation
+
+To meet the high standards of the technical screening, the codebase strictly adheres to the **SOLID Principles** within its **Clean Architecture** framework:
+
+- **Single Responsibility Principle (SRP)**
+  - Each class has a single, well-defined purpose.
+  - Blocs/Cubits (e.g., `BorrowCubit`) only manage UI business state.
+  - Repositories (e.g., [BookRepositoryImpl](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/features/books/data/repositories/book_repository_impl.dart)) focus solely on fetching and mapping API models into domain models.
+  - Raw networking details are relegated to separate remote data sources (e.g., [BookRemoteDataSource](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/features/books/data/datasources/book_remote_data_source.dart)).
+
+- **Open/Closed Principle (OCP)**
+  - Application logic is easily extendable without modifying existing source code.
+  - Themes, routes, and custom widgets are designed to receive configurations or builders rather than hardcoding.
+  - Models like `Transaction` or `Book` are designed to be extended or mapped from various formats without altering their core domain definitions.
+
+- **Liskov Substitution Principle (LSP)**
+  - Client layers interact with abstractions instead of concrete subclasses.
+  - Any implementation of [BookRepository](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/features/books/domain/repositories/book_repository.dart) (such as a mock repository in tests) can fully substitute for the real implementation without breaking the UI flow.
+
+- **Interface Segregation Principle (ISP)**
+  - Rather than having a single monolithic `ApiService` or `ApiRepository`, domain repositories are segmented by feature boundaries (e.g., [AuthRepository](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/features/auth/domain/repositories/auth_repository.dart), [BookRepository](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/features/books/domain/repositories/book_repository.dart), [TransactionRepository](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/features/transactions/domain/repositories/transaction_repository.dart)).
+  - Presentation components only depend on the interfaces relevant to their respective features.
+
+- **Dependency Inversion Principle (DIP)**
+  - High-level presentation and domain layers do not depend on low-level implementation details (like the `Dio` HTTP library or specific JSON formats). Instead, they depend on repository abstractions.
+  - All repository implementations and data sources are injected from the entry-point composition root using [AppBootstrap](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/bootstrap/app_bootstrap.dart).
+

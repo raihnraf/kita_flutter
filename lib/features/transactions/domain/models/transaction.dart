@@ -54,6 +54,7 @@ class HistoryTransaction extends Equatable {
     this.lateDays,
     this.borrowDate,
     this.returnDate,
+    this.dueDate,
   });
 
   final String id;
@@ -63,6 +64,7 @@ class HistoryTransaction extends Equatable {
   final int? lateDays;
   final DateTime? borrowDate;
   final DateTime? returnDate;
+  final DateTime? dueDate;
 
   @override
   List<Object?> get props => [
@@ -73,5 +75,6 @@ class HistoryTransaction extends Equatable {
         lateDays,
         borrowDate,
         returnDate,
+        dueDate,
       ];
 }

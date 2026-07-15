@@ -97,17 +97,17 @@ class _SplashPageState extends State<SplashPage>
     return BlocListener<AuthBloc, AuthState>(
       listener: (context, state) async {
         if (state is Authenticated || state is Unauthenticated) {
+          final goRouter = GoRouter.of(context);
+          final routeName = state is Authenticated
+              ? AppRouteName.catalog
+              : AppRouteName.login;
           final elapsed = DateTime.now().difference(_startTime);
-          const minimumDuration = Duration(milliseconds: 1800); // 1.8 seconds minimum display
+          const minimumDuration = Duration(milliseconds: 1800);
           if (elapsed < minimumDuration) {
             await Future.delayed(minimumDuration - elapsed);
           }
           if (!mounted) return;
-          if (state is Authenticated) {
-            context.goNamed(AppRouteName.catalog);
-          } else if (state is Unauthenticated) {
-            context.goNamed(AppRouteName.login);
-          }
+          goRouter.goNamed(routeName);
         }
       },
       child: Scaffold(

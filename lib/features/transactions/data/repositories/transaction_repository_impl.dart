@@ -83,6 +83,9 @@ class TransactionRepositoryImpl implements TransactionRepository {
       returnDate: dto.returnDate != null
           ? DateTime.tryParse(dto.returnDate!)
           : null,
+      dueDate: dto.dueDate != null
+          ? DateTime.tryParse(dto.dueDate!)
+          : null,
       fineAmountCents: dto.fineAmountCents,
       lateDays: dto.lateDays,
     );

@@ -46,7 +46,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       ),
     );
 
-    return AuthTokenDTO.fromJson(response.data as Map<String, dynamic>);
+    final raw = response.data as Map<String, dynamic>;
+    final data = raw['data'] as Map<String, dynamic>;
+    return AuthTokenDTO.fromJson(data);
   }
 
   @override
@@ -82,7 +84,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       ),
     );
 
-    return AuthTokenDTO.fromJson(response.data as Map<String, dynamic>);
+    final raw = response.data as Map<String, dynamic>;
+    final data = raw['data'] as Map<String, dynamic>;
+    return AuthTokenDTO.fromJson(data);
   }
 
   @override

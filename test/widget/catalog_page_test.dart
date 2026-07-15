@@ -112,21 +112,32 @@ void main() {
   });
 
   testWidgets('category chips filter books', (tester) async {
+    final books = [
+      const Book(
+        id: '1', title: 'Bumi Manusia', author: 'Pramoedya',
+        category: 'Fiksi', stock: 5, synopsis: '',
+      ),
+      const Book(
+        id: '2', title: 'Kosmologi', author: 'Stephen Hawking',
+        category: 'Sains', stock: 3, synopsis: '',
+      ),
+    ];
+
     when(() => repo.getBooks(
           query: any(named: 'query'),
           category: any(named: 'category'),
-        )).thenAnswer((_) async => (books: <Book>[], total: 0));
+        )).thenAnswer((_) async => (books: books, total: 2));
 
     await tester.pumpWidget(_catalogWithRepo(repo));
     await tester.pumpAndSettle();
 
     expect(find.text('Semua'), findsOneWidget);
-    expect(find.text('Fiksi'), findsOneWidget);
-    expect(find.text('Sains'), findsOneWidget);
-    expect(find.text('Sejarah'), findsOneWidget);
-    expect(find.text('Biografi'), findsOneWidget);
+    expect(find.text('Fiksi'), findsAtLeastNWidgets(1));
+    expect(find.text('Sains'), findsAtLeastNWidgets(1));
+    expect(find.text('Sejarah'), findsNothing);
+    expect(find.text('Biografi'), findsNothing);
 
-    await tester.tap(find.text('Fiksi'));
+    await tester.tap(find.text('Fiksi').first);
     await tester.pumpAndSettle();
 
     verify(() => repo.getBooks(

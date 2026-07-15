@@ -44,7 +44,9 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
         },
       );
 
-      return TransactionDTO.fromJson(response.data as Map<String, dynamic>);
+      final raw = response.data as Map<String, dynamic>;
+      final data = raw['data'] as Map<String, dynamic>;
+      return TransactionDTO.fromJson(data);
     } on DioException catch (e) {
       if (_isNetworkError(e)) {
         throw const NetworkException('Gagal terhubung ke server');
@@ -71,7 +73,9 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
         data: {'idempotency_key': idempotencyKey},
       );
 
-      return TransactionDTO.fromJson(response.data as Map<String, dynamic>);
+      final raw = response.data as Map<String, dynamic>;
+      final data = raw['data'] as Map<String, dynamic>;
+      return TransactionDTO.fromJson(data);
     } on DioException catch (e) {
       if (_isNetworkError(e)) {
         throw const NetworkException('Gagal terhubung ke server');
@@ -130,7 +134,9 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
 
       final response = await apiClient.dio.getUri(uri);
 
-      return TransactionDTO.fromJson(response.data as Map<String, dynamic>);
+      final raw = response.data as Map<String, dynamic>;
+      final data = raw['data'] as Map<String, dynamic>;
+      return TransactionDTO.fromJson(data);
     } on DioException catch (e) {
       if (_isNetworkError(e)) {
         throw const NetworkException('Gagal terhubung ke server');

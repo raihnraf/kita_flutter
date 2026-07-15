@@ -38,24 +38,42 @@ class ActiveLoansPage extends StatelessWidget {
   }
 }
 
-class _LoansView extends StatelessWidget {
+class _LoansView extends StatefulWidget {
   const _LoansView();
+
+  @override
+  State<_LoansView> createState() => _LoansViewState();
+}
+
+class _LoansViewState extends State<_LoansView> {
+  DashboardRefreshNotifier? _refreshNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshNotifier = context.read<DashboardRefreshNotifier>();
+      _refreshNotifier?.addListener(_refresh);
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshNotifier?.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) {
+      context.read<ActiveLoansBloc>().refresh();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.menu),
-          onPressed: () {},
-        ),
         title: const Text('PustakaLite'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () {},
-          ),
-        ],
       ),
       body: BlocBuilder<ActiveLoansBloc, ActiveLoansState>(
         builder: (context, state) {

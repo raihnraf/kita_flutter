@@ -10,3 +10,9 @@ final class CatalogLoaded extends CatalogEvent {
   final String? query;
   final String? category;
 }
+
+final class CatalogSortChanged extends CatalogEvent {
+  const CatalogSortChanged({required this.sortMode});
+
+  final BookSortMode sortMode;
+}

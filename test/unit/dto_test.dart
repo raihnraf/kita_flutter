@@ -139,6 +139,36 @@ void main() {
       expect(dto.bookSnapshot!.title, 'Bumi Manusia');
     });
 
+    test('fromJson parses active loan with backend keys (book and borrowed_at/due_at)', () {
+      final json = {
+        'id': 'txn-backend',
+        'status': 'ACTIVE',
+        'borrowed_at': '2024-01-15T00:00:00Z',
+        'due_at': '2024-01-29T00:00:00Z',
+        'book': {
+          'id': 'book-123',
+          'isbn': '9789799731234',
+          'title': 'Bumi Manusia',
+          'author': 'Pramoedya Ananta Toer',
+          'cover_url': 'https://covers.openlibrary.org/b/isbn/9789799731234-L.jpg',
+        },
+      };
+
+      final dto = TransactionDTO.fromJson(json);
+
+      expect(dto.id, 'txn-backend');
+      expect(dto.status, 'ACTIVE');
+      expect(dto.borrowDate, '2024-01-15T00:00:00Z');
+      expect(dto.dueDate, '2024-01-29T00:00:00Z');
+      expect(dto.returnDate, isNull);
+      expect(dto.bookSnapshot, isNotNull);
+      expect(dto.bookSnapshot!.id, 'book-123');
+      expect(dto.bookSnapshot!.isbn, '9789799731234');
+      expect(dto.bookSnapshot!.title, 'Bumi Manusia');
+      expect(dto.bookSnapshot!.author, 'Pramoedya Ananta Toer');
+      expect(dto.bookSnapshot!.coverUrl, 'https://covers.openlibrary.org/b/isbn/9789799731234-L.jpg');
+    });
+
     test('fromJson parses returned late with fine', () {
       final json = {
         'id': 'txn-2',

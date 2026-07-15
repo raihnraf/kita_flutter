@@ -35,7 +35,7 @@ class AppBootstrap {
 
   factory AppBootstrap.create() {
     final environment = BackendEnvironment.fromDartDefine();
-    const storageService = SecureStorageService();
+    final storageService = SecureStorageService();
     final authNotifier = AuthNotifier();
 
     final apiClient = _createApiClient(
@@ -51,13 +51,6 @@ class AppBootstrap {
       storageService: storageService,
     );
 
-    final profileRemoteDataSource = ProfileRemoteDataSourceImpl(
-      apiClient: apiClient,
-    );
-    final profileRepository = ProfileRepositoryImpl(
-      remoteDataSource: profileRemoteDataSource,
-    );
-
     final bookRemoteDataSource = BookRemoteDataSourceImpl(
       apiClient: apiClient,
     );
@@ -70,6 +63,14 @@ class AppBootstrap {
     );
     final transactionRepository = TransactionRepositoryImpl(
       remoteDataSource: transactionRemoteDataSource,
+    );
+
+    final profileRemoteDataSource = ProfileRemoteDataSourceImpl(
+      apiClient: apiClient,
+    );
+    final profileRepository = ProfileRepositoryImpl(
+      remoteDataSource: profileRemoteDataSource,
+      transactionRepository: transactionRepository,
     );
 
     final dashboardRefreshNotifier = DashboardRefreshNotifier();
@@ -88,7 +89,7 @@ class AppBootstrap {
 
   factory AppBootstrap.forTesting() {
     const environment = BackendEnvironment();
-    const storageService = SecureStorageService();
+    final storageService = SecureStorageService();
     final authNotifier = AuthNotifier();
 
     final apiClient = _createApiClient(
@@ -104,13 +105,6 @@ class AppBootstrap {
       storageService: storageService,
     );
 
-    final profileRemoteDataSource = ProfileRemoteDataSourceImpl(
-      apiClient: apiClient,
-    );
-    final profileRepository = ProfileRepositoryImpl(
-      remoteDataSource: profileRemoteDataSource,
-    );
-
     final bookRemoteDataSource = BookRemoteDataSourceImpl(
       apiClient: apiClient,
     );
@@ -123,6 +117,14 @@ class AppBootstrap {
     );
     final transactionRepository = TransactionRepositoryImpl(
       remoteDataSource: transactionRemoteDataSource,
+    );
+
+    final profileRemoteDataSource = ProfileRemoteDataSourceImpl(
+      apiClient: apiClient,
+    );
+    final profileRepository = ProfileRepositoryImpl(
+      remoteDataSource: profileRemoteDataSource,
+      transactionRepository: transactionRepository,
     );
 
     final dashboardRefreshNotifier = DashboardRefreshNotifier();

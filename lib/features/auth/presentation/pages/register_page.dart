@@ -21,6 +21,9 @@ class _RegisterPageState extends State<RegisterPage> {
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
 
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -43,14 +46,15 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width >= 768;
+    final textTheme = Theme.of(context).textTheme;
 
     return BlocListener<AuthBloc, AuthState>(
       listener: (context, state) {
         if (state is RegisterSuccess) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-                content: Text('Akun berhasil dibuat. Silakan masuk.')),
+              content: Text('Akun berhasil dibuat. Silakan masuk.'),
+            ),
           );
           context.goNamed(AppRouteName.login);
         } else if (state is AuthError) {
@@ -61,421 +65,278 @@ class _RegisterPageState extends State<RegisterPage> {
       },
       child: Scaffold(
         backgroundColor: AppColors.surface,
-        body: SafeArea(
-          child: isWide ? _wideLayout() : _narrowLayout(),
-        ),
-      ),
-    );
-  }
-
-  Widget _wideLayout() => Row(
-        children: [
-          const Expanded(flex: 5, child: _BrandPanel()),
-          Expanded(
-            flex: 7,
-            child: _FormPanel(
-              formKey: _formKey,
-              nameController: _nameController,
-              emailController: _emailController,
-              passwordController: _passwordController,
-              confirmController: _confirmController,
-              onSubmit: _submit,
-            ),
-          ),
-        ],
-      );
-
-  Widget _narrowLayout() => SingleChildScrollView(
-        child: Column(
+        body: Stack(
           children: [
-            const _BrandPanel(),
-            _FormPanel(
-              formKey: _formKey,
-              nameController: _nameController,
-              emailController: _emailController,
-              passwordController: _passwordController,
-              confirmController: _confirmController,
-              onSubmit: _submit,
+            // Soft glowing background circles
+            Positioned(
+              top: -80,
+              right: -80,
+              child: Container(
+                width: 350,
+                height: 350,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.primaryContainer.withOpacity(0.2),
+                ),
+              ),
             ),
-          ],
-        ),
-      );
-}
-
-class _BrandPanel extends StatelessWidget {
-  const _BrandPanel();
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Container(
-      color: AppColors.surfaceVariant,
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: SizedBox(
-        width: double.infinity,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.menu_book, size: 64, color: AppColors.primary),
-            const SizedBox(height: AppSpacing.lg),
-            Text('PustakaLite',
-                style: textTheme.headlineLarge?.copyWith(
-                    color: AppColors.primary,
-                    fontSize: 57,
-                    height: 1.1,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.25),
-                textAlign: TextAlign.center),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Gerbang Anda menuju ribuan koleksi digital. Bergabunglah hari ini dan mulailah membaca.',
-              style: textTheme.bodyLarge
-                  ?.copyWith(color: AppColors.onSurfaceVariant),
-              textAlign: TextAlign.center,
+            Positioned(
+              bottom: -100,
+              left: -100,
+              child: Container(
+                width: 350,
+                height: 350,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.secondaryContainer.withOpacity(0.15),
+                ),
+              ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FormPanel extends StatelessWidget {
-  const _FormPanel({
-    required this.formKey,
-    required this.nameController,
-    required this.emailController,
-    required this.passwordController,
-    required this.confirmController,
-    required this.onSubmit,
-  });
-
-  final GlobalKey<FormState> formKey;
-  final TextEditingController nameController;
-  final TextEditingController emailController;
-  final TextEditingController passwordController;
-  final TextEditingController confirmController;
-  final VoidCallback onSubmit;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Container(
-      color: AppColors.surface,
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg, vertical: AppSpacing.xl),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 448),
-        child: BlocBuilder<AuthBloc, AuthState>(
-          builder: (context, state) {
-            final isLoading = state is AuthLoading;
-            return Form(
-              key: formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Buat Akun Baru', style: textTheme.headlineSmall),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text('Isi detail di bawah ini untuk mendaftar.',
-                      style: textTheme.bodyMedium
-                          ?.copyWith(color: AppColors.onSurfaceVariant)),
-                  const SizedBox(height: AppSpacing.xl),
-                  _M3TextField(
-                    controller: nameController,
-                    label: 'Nama Lengkap',
-                    icon: Icons.person_outline,
-                    textInputAction: TextInputAction.next,
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Nama lengkap wajib diisi' : null,
+            SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xl,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  _M3TextField(
-                    controller: emailController,
-                    label: 'Alamat Email',
-                    icon: Icons.mail_outline,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) return 'Email wajib diisi';
-                      if (!v.contains('@')) return 'Format email tidak valid';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  _PasswordM3Field(
-                    controller: passwordController,
-                    label: 'Kata Sandi',
-                    icon: Icons.lock_outline,
-                    validator: (v) {
-                      if (v == null || v.isEmpty) return 'Kata sandi wajib diisi';
-                      if (v.length < 6) return 'Minimal 6 karakter';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  _PasswordM3Field(
-                    controller: confirmController,
-                    label: 'Konfirmasi Kata Sandi',
-                    icon: Icons.key_outlined,
-                    validator: (v) {
-                      if (v == null || v.isEmpty) return 'Konfirmasi kata sandi wajib diisi';
-                      if (v != passwordController.text) return 'Kata sandi tidak cocok';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: isLoading ? null : onSubmit,
-                      icon: isLoading
-                          ? const SizedBox(
-                              width: 20, height: 20,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: AppColors.onPrimary))
-                          : const Icon(Icons.arrow_forward, size: 20),
-                      label: const Text('Daftar'),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Sudah memiliki akun? ',
-                            style: textTheme.bodyMedium
-                                ?.copyWith(color: AppColors.onSurfaceVariant)),
-                        GestureDetector(
-                          onTap: () => context.goNamed(AppRouteName.login),
-                          child: Text('Masuk di sini',
-                              style: textTheme.labelLarge?.copyWith(
+                        const _BrandHeader(),
+                        const SizedBox(height: AppSpacing.xl),
+                        Card(
+                          elevation: 0,
+                          margin: EdgeInsets.zero,
+                          color: AppColors.surfaceContainerLowest,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            side: const BorderSide(color: AppColors.outlineVariant),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.xl),
+                            child: BlocBuilder<AuthBloc, AuthState>(
+                              builder: (context, state) {
+                                final isLoading = state is AuthLoading;
+                                return Form(
+                                  key: _formKey,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Buat Akun Baru',
+                                        style: textTheme.headlineSmall?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: AppSpacing.xs),
+                                      Text(
+                                        'Isi detail di bawah ini untuk mendaftar.',
+                                        style: textTheme.bodyMedium?.copyWith(
+                                          color: AppColors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      const SizedBox(height: AppSpacing.xl),
+                                      TextFormField(
+                                        controller: _nameController,
+                                        textInputAction: TextInputAction.next,
+                                        style: textTheme.bodyLarge,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Nama Lengkap',
+                                          prefixIcon: Icon(Icons.person_outline),
+                                        ),
+                                        validator: (v) {
+                                          if (v == null || v.trim().isEmpty) {
+                                            return 'Nama lengkap wajib diisi';
+                                          }
+                                          return null;
+                                        },
+                                      ),
+                                      const SizedBox(height: AppSpacing.md),
+                                      TextFormField(
+                                        controller: _emailController,
+                                        keyboardType: TextInputType.emailAddress,
+                                        textInputAction: TextInputAction.next,
+                                        style: textTheme.bodyLarge,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Alamat Email',
+                                          hintText: 'nama@email.com',
+                                          prefixIcon: Icon(Icons.mail_outline),
+                                        ),
+                                        validator: (v) {
+                                          if (v == null || v.trim().isEmpty) {
+                                            return 'Email wajib diisi';
+                                          }
+                                          if (!v.contains('@')) {
+                                            return 'Format email tidak valid';
+                                          }
+                                          return null;
+                                        },
+                                      ),
+                                      const SizedBox(height: AppSpacing.md),
+                                      TextFormField(
+                                        controller: _passwordController,
+                                        obscureText: _obscurePassword,
+                                        textInputAction: TextInputAction.next,
+                                        style: textTheme.bodyLarge,
+                                        decoration: InputDecoration(
+                                          labelText: 'Kata Sandi',
+                                          prefixIcon: const Icon(Icons.lock_outline),
+                                          suffixIcon: IconButton(
+                                            onPressed: () => setState(
+                                                () => _obscurePassword = !_obscurePassword),
+                                            icon: Icon(
+                                              _obscurePassword
+                                                  ? Icons.visibility_off
+                                                  : Icons.visibility,
+                                              size: 20,
+                                              color: AppColors.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                        validator: (v) {
+                                          if (v == null || v.isEmpty) {
+                                            return 'Kata sandi wajib diisi';
+                                          }
+                                          if (v.length < 6) {
+                                            return 'Minimal 6 karakter';
+                                          }
+                                          return null;
+                                        },
+                                      ),
+                                      const SizedBox(height: AppSpacing.md),
+                                      TextFormField(
+                                        controller: _confirmController,
+                                        obscureText: _obscureConfirmPassword,
+                                        textInputAction: TextInputAction.done,
+                                        style: textTheme.bodyLarge,
+                                        decoration: InputDecoration(
+                                          labelText: 'Konfirmasi Kata Sandi',
+                                          prefixIcon: const Icon(Icons.key_outlined),
+                                          suffixIcon: IconButton(
+                                            onPressed: () => setState(
+                                                () => _obscureConfirmPassword = !_obscureConfirmPassword),
+                                            icon: Icon(
+                                              _obscureConfirmPassword
+                                                  ? Icons.visibility_off
+                                                  : Icons.visibility,
+                                              size: 20,
+                                              color: AppColors.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                        validator: (v) {
+                                          if (v == null || v.isEmpty) {
+                                            return 'Konfirmasi kata sandi wajib diisi';
+                                          }
+                                          if (v != _passwordController.text) {
+                                            return 'Kata sandi tidak cocok';
+                                          }
+                                          return null;
+                                        },
+                                        onFieldSubmitted: (_) => _submit(),
+                                      ),
+                                      const SizedBox(height: AppSpacing.xl),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: FilledButton(
+                                          onPressed: isLoading ? null : _submit,
+                                          child: isLoading
+                                              ? const SizedBox(
+                                                  width: 20,
+                                                  height: 20,
+                                                  child: CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                    color: AppColors.onPrimary,
+                                                  ),
+                                                )
+                                              : const Text('Daftar'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Sudah memiliki akun? ',
+                              style: textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.onSurfaceVariant),
+                            ),
+                            GestureDetector(
+                              onTap: () =>
+                                  context.goNamed(AppRouteName.login),
+                              child: Text(
+                                'Masuk di sini',
+                                style: textTheme.labelLarge?.copyWith(
                                   color: AppColors.primary,
+                                  fontWeight: FontWeight.bold,
                                   decoration: TextDecoration.underline,
                                   decorationColor: AppColors.primary,
-                                  decorationThickness: 2)),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _M3TextField extends StatefulWidget {
-  const _M3TextField({
-    required this.controller,
-    required this.label,
-    required this.icon,
-    this.keyboardType,
-    this.textInputAction,
-    this.validator,
-  });
-
-  final TextEditingController controller;
-  final String label;
-  final IconData icon;
-  final TextInputType? keyboardType;
-  final TextInputAction? textInputAction;
-  final FormFieldValidator<String>? validator;
-
-  @override
-  State<_M3TextField> createState() => _M3TextFieldState();
-}
-
-class _M3TextFieldState extends State<_M3TextField> {
-  final _focusNode = FocusNode();
-  bool _hasText = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(() {
-      final h = widget.controller.text.isNotEmpty;
-      if (h != _hasText) setState(() => _hasText = h);
-    });
-    _focusNode.addListener(() => setState(() {}));
-  }
-
-  bool get _active => _focusNode.hasFocus || _hasText;
-
-  @override
-  void dispose() {
-    _focusNode.dispose();
-    super.dispose();
-  }
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 56,
-      decoration: BoxDecoration(
-        color: _focusNode.hasFocus
-            ? AppColors.surfaceContainer
-            : AppColors.surfaceContainerLow,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-        border: Border(
-          bottom: BorderSide(
-            color: _focusNode.hasFocus ? AppColors.primary : AppColors.outline,
-            width: _focusNode.hasFocus ? 2 : 1,
+    return Column(
+      children: [
+        Container(
+          width: 80,
+          height: 80,
+          decoration: BoxDecoration(
+            color: AppColors.primaryContainer,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withOpacity(0.08),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: const Center(
+            child: Icon(
+              Icons.menu_book_rounded,
+              size: 40,
+              color: AppColors.primary,
+            ),
           ),
         ),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            left: 48, top: _active ? 6 : 16,
-            child: AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                    fontSize: _active ? 12 : 16,
-                    color: _focusNode.hasFocus
-                        ? AppColors.primary
-                        : AppColors.onSurfaceVariant,
-                  ),
-              child: Text(widget.label),
-            ),
-          ),
-          Positioned(
-            left: 0, right: 0, bottom: 0, top: _active ? 16 : 0,
-            child: TextFormField(
-              controller: widget.controller,
-              focusNode: _focusNode,
-              keyboardType: widget.keyboardType,
-              textInputAction: widget.textInputAction,
-              validator: widget.validator,
-              style: Theme.of(context).textTheme.bodyLarge,
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.fromLTRB(52, 0, 16, 8),
-                errorStyle: TextStyle(height: 0, fontSize: 0),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'PustakaLite',
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.bold,
+                letterSpacing: -1.0,
               ),
-            ),
-          ),
-          Positioned(
-            left: 16, top: 16,
-            child: Icon(widget.icon, size: 24,
-                color: _focusNode.hasFocus
-                    ? AppColors.primary
-                    : AppColors.onSurfaceVariant),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PasswordM3Field extends StatefulWidget {
-  const _PasswordM3Field({
-    required this.controller,
-    required this.label,
-    required this.icon,
-    this.validator,
-  });
-
-  final TextEditingController controller;
-  final String label;
-  final IconData icon;
-  final FormFieldValidator<String>? validator;
-
-  @override
-  State<_PasswordM3Field> createState() => _PasswordM3FieldState();
-}
-
-class _PasswordM3FieldState extends State<_PasswordM3Field> {
-  final _focusNode = FocusNode();
-  bool _hasText = false;
-  bool _obscure = true;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(() {
-      final h = widget.controller.text.isNotEmpty;
-      if (h != _hasText) setState(() => _hasText = h);
-    });
-    _focusNode.addListener(() => setState(() {}));
-  }
-
-  bool get _active => _focusNode.hasFocus || _hasText;
-
-  @override
-  void dispose() {
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 56,
-      decoration: BoxDecoration(
-        color: _focusNode.hasFocus
-            ? AppColors.surfaceContainer
-            : AppColors.surfaceContainerLow,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-        border: Border(
-          bottom: BorderSide(
-            color: _focusNode.hasFocus ? AppColors.primary : AppColors.outline,
-            width: _focusNode.hasFocus ? 2 : 1,
-          ),
         ),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            left: 48, top: _active ? 6 : 16,
-            child: AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                    fontSize: _active ? 12 : 16,
-                    color: _focusNode.hasFocus
-                        ? AppColors.primary
-                        : AppColors.onSurfaceVariant,
-                  ),
-              child: Text(widget.label),
-            ),
-          ),
-          Positioned(
-            left: 0, right: 48, bottom: 0, top: _active ? 16 : 0,
-            child: TextFormField(
-              controller: widget.controller,
-              focusNode: _focusNode,
-              obscureText: _obscure,
-              textInputAction: TextInputAction.next,
-              validator: widget.validator,
-              style: Theme.of(context).textTheme.bodyLarge,
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.fromLTRB(52, 0, 0, 8),
-                errorStyle: TextStyle(height: 0, fontSize: 0),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 16, top: 16,
-            child: Icon(widget.icon, size: 24,
-                color: _focusNode.hasFocus
-                    ? AppColors.primary
-                    : AppColors.onSurfaceVariant),
-          ),
-          Positioned(
-            right: 4, top: 12,
-            child: IconButton(
-              onPressed: () => setState(() => _obscure = !_obscure),
-              icon: Icon(
-                  _obscure ? Icons.visibility_off : Icons.visibility,
-                  size: 20,
-                  color: AppColors.onSurfaceVariant),
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

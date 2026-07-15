@@ -14,11 +14,17 @@ void main() {
     bookRepository = MockBookRepository();
   });
 
-  Book testBook(String id, String title, {int stock = 1}) => Book(
+  Book testBook(
+    String id,
+    String title, {
+    int stock = 1,
+    String category = 'Fiksi',
+  }) =>
+      Book(
         id: id,
         title: title,
         author: 'Author',
-        category: 'Fiksi',
+        category: category,
         stock: stock,
         synopsis: '',
       );
@@ -31,7 +37,10 @@ void main() {
               query: any(named: 'query'),
               category: any(named: 'category'),
             )).thenAnswer((_) async => (
-                books: <Book>[testBook('1', 'Book One'), testBook('2', 'Book Two')],
+                books: <Book>[
+                  testBook('1', 'Book One'),
+                  testBook('2', 'Book Two')
+                ],
                 total: 2,
               ));
       },
@@ -86,6 +95,52 @@ void main() {
         expect(state.books, isEmpty);
         expect(state.total, 0);
       },
+    );
+
+    blocTest<CatalogBloc, CatalogState>(
+      'preserves categories and sort mode when loading a filtered category',
+      setUp: () {
+        when(() => bookRepository.getBooks(
+              query: any(named: 'query'),
+              category: any(named: 'category'),
+            )).thenAnswer((invocation) async {
+          final categoryArg =
+              invocation.namedArguments[const Symbol('category')] as String?;
+          if (categoryArg == 'Fiksi') {
+            return (
+              books: [testBook('1', 'Book One', category: 'Fiksi')],
+              total: 1,
+            );
+          }
+          return (
+            books: [
+              testBook('1', 'Book One', category: 'Fiksi'),
+              testBook('2', 'Book Two', category: 'Sains'),
+            ],
+            total: 2,
+          );
+        });
+      },
+      build: () => CatalogBloc(bookRepository: bookRepository),
+      act: (bloc) async {
+        bloc.add(const CatalogLoaded());
+        await bloc.stream.firstWhere((state) => state is CatalogReady);
+        bloc.add(const CatalogLoaded(category: 'Fiksi'));
+      },
+      expect: () => [
+        isA<CatalogLoading>(),
+        isA<CatalogReady>(),
+        isA<CatalogLoading>().having(
+          (s) => s.categories,
+          'categories',
+          ['Fiksi', 'Sains'],
+        ),
+        isA<CatalogReady>().having(
+          (s) => s.categories,
+          'categories',
+          ['Fiksi', 'Sains'],
+        ),
+      ],
     );
   });
 }

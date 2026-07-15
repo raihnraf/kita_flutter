@@ -19,6 +19,7 @@ void main() {
   setUp(() {
     remoteDataSource = MockAuthRemoteDataSource();
     storageService = MockSecureStorageService();
+    when(() => storageService.onSessionExpired).thenAnswer((_) => const Stream.empty());
     authRepository = AuthRepositoryImpl(
       remoteDataSource: remoteDataSource,
       storageService: storageService,

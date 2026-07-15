@@ -40,11 +40,12 @@ class ApiClient {
 
     final normalizedPath = path.startsWith('/') ? path : '/$path';
 
-    return base.replace(
+    final resolved = base.replace(
       path: normalizedPath,
       queryParameters: queryParameters?.map(
         (key, value) => MapEntry(key, value?.toString()),
       ),
     );
+    return resolved;
   }
 }

@@ -34,7 +34,7 @@ class BookRemoteDataSourceImpl implements BookRemoteDataSource {
         'per_page': perPage,
       };
       if (query != null && query.isNotEmpty) {
-        queryParams['q'] = query;
+        queryParams['search'] = query;
       }
       if (category != null && category.isNotEmpty) {
         queryParams['category'] = category;
@@ -88,7 +88,9 @@ class BookRemoteDataSourceImpl implements BookRemoteDataSource {
 
       final response = await apiClient.dio.getUri(uri);
 
-      return BookDTO.fromJson(response.data as Map<String, dynamic>);
+      final raw = response.data as Map<String, dynamic>;
+      final data = raw['data'] as Map<String, dynamic>;
+      return BookDTO.fromJson(data);
     } on DioException catch (e) {
       if (e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.receiveTimeout ||

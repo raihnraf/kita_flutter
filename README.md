@@ -1,193 +1,448 @@
-# PustakaLite — Flutter Mobile App
+# Kita Library Flutter
 
-Flutter mobile app for the PustakaLite library system technical test. Built with practical Clean Architecture, Material 3, and `flutter_bloc`.
+Document Role: Primary project overview  
+Scope: Flutter mobile app only  
+Status: Primary current document
 
-## Quick Start
+Frontend mobile Flutter untuk prototipe Sistem Informasi Perpustakaan sesuai `soal.md`.
+
+Repository ini hanya berisi aplikasi Flutter. Backend Golang/Fiber, database, JWT validation, sinkronisasi stok, RabbitMQ, dan perhitungan denda berada di repository backend terpisah yang dikonsumsi oleh aplikasi ini melalui HTTP API.
+
+## Langkah Review Flutter
+
+Untuk mengecek repository Flutter ini, jalankan langkah-langkah berikut:
+
+### 1. Install Dependency Dan Jalankan Test
+
+```bash
+flutter pub get
+flutter test
+```
+
+### 2. Pastikan Backend Sudah Berjalan
+
+Secara default aplikasi akan mengakses service backend berikut:
+
+| Service | URL Default |
+|---|---|
+| Identity Service | `http://localhost:3000` |
+| Book Service | `http://localhost:3001` |
+| Transaction Service | `http://localhost:3002` |
+
+### 3. Jalankan Aplikasi Flutter
+
+```bash
+flutter run
+```
+
+### 4. Jika Menggunakan Android Fisik, Lakukan Port Forwarding
+
+Opsi paling praktis:
+
+```bash
+./run_android.sh
+```
+
+Atau manual:
+
+```bash
+adb reverse tcp:3000 tcp:3000
+adb reverse tcp:3001 tcp:3001
+adb reverse tcp:3002 tcp:3002
+```
+
+### 5. Navigasi Reviewer Flutter
+
+- `README.md` - Ringkasan arsitektur Flutter, cara menjalankan, mapping ke `soal.md`, dan penerapan SOLID.
+- `lib/` - Implementasi aplikasi dengan Clean Architecture praktis per feature.
+- `test/` - Unit test, bloc test, widget test, dan flow test.
+- `run_android.sh` - Helper script untuk `adb reverse` saat menjalankan di Android fisik.
+
+> [!IMPORTANT]
+> **Asynchronous Transaction Flow**:
+> - Request borrow dan return mengikuti kontrak backend yang dapat mengembalikan status awal `PENDING` atau `RETURN_PENDING`.
+> - Aplikasi mobile akan melakukan polling ke endpoint detail transaksi sampai status final diterima atau timeout tercapai.
+> - Retry network menggunakan `idempotency_key` yang sama agar tidak membuat transaksi ganda.
+
+---
+
+## Kesesuaian Dengan Soal
+
+Bagian ini merangkum kebutuhan Flutter dari `soal.md` dan implementasinya di repository ini.
+
+### Teknologi Wajib
+
+| Kebutuhan | Status | Implementasi |
+|---|---|---|
+| Mobile Flutter | ✅ | Aplikasi dibangun dengan Flutter dan Material 3 |
+| State Management bebas | ✅ | Menggunakan `flutter_bloc` |
+| SOLID Principle | ✅ | Repository abstraction, dependency injection, dan pemisahan tanggung jawab per layer |
+| Clean Architecture | ✅ | Feature dipisah menjadi `data`, `domain`, dan `presentation` |
+
+### Fitur Mobile
+
+| Fitur dari soal | Implementasi | Status |
+|---|---|---|
+| Authentication | Halaman splash, login, register, logout, dan penyimpanan token | ✅ |
+| Katalog Buku | List buku, search, filter kategori, dan tampilan stok | ✅ |
+| Peminjaman | Borrow dari detail buku, validasi stok habis, dan feedback status async | ✅ |
+| Pengembalian | Daftar pinjaman aktif dan aksi return | ✅ |
+| History | Daftar riwayat transaksi beserta badge status | ✅ |
+
+### Requirement Backend Yang Dikonsumsi Flutter
+
+| Requirement dari soal | Posisi di repo Flutter |
+|---|---|
+| JWT valid pada Transaction Service | Flutter mengirim bearer token dan menangani session/token storage; validasi final ada di backend |
+| User tidak boleh meminjam buku dengan stok 0 | UI memblokir CTA saat stok kosong, validasi final tetap ada di backend |
+| Stok berkurang saat buku dipinjam | Flutter hanya menampilkan hasil dari API backend |
+| RabbitMQ untuk sinkronisasi async | Tidak diimplementasikan di repo ini; hanya dikonsumsi lewat hasil status transaksi |
+| Penghitungan denda | Nilai dan status denda berasal dari backend Transaction Service |
+
+---
+
+## Catatan Implementasi
+
+Bagian ini merangkum beberapa keputusan implementasi yang dipakai di aplikasi Flutter ini.
+
+- **Token persistence**: access token dan refresh token disimpan melalui `flutter_secure_storage` agar session tetap tersedia saat app dibuka ulang.
+- **Auth gate di splash screen**: aplikasi mengecek session saat startup sebelum menentukan user diarahkan ke login atau dashboard.
+- **Idempotency key di client**: aksi borrow dan return membuat UUID `idempotency_key` agar retry request tetap aman.
+- **Async polling untuk status transaksi**: saat backend mengembalikan status non-final, Cubit akan melakukan polling detail transaksi setiap 3 detik sampai final state atau timeout 60 detik.
+- **Cross-screen refresh**: perubahan borrow/return memicu refresh katalog, pinjaman aktif, history, dan profil melalui `DashboardRefreshNotifier`.
+- **Repository abstraction**: layer presentation hanya bergantung pada interface repository agar mudah di-test dan tidak terikat ke detail HTTP.
+- **HTTP interceptor untuk auth**: `Dio` interceptor menambahkan bearer token ke request yang membutuhkan autentikasi.
+- **Fallback cover buku**: jika image cover gagal dimuat, aplikasi menampilkan fallback deterministik berbasis inisial judul.
+- **Error handling yang konsisten**: error HTTP dan parsing dibungkus ke model exception aplikasi agar UI bisa menampilkan state gagal secara seragam.
+
+---
+
+## Arsitektur Singkat
+
+Aplikasi Flutter dipisah berdasarkan layer dan feature:
+
+```text
+Flutter App
+  Splash/Login/Register
+  Catalog/Book Detail
+  Active Loans/History/Profile
+          |
+          v
+   BLoC / Cubit Layer
+          |
+          v
+ Repository Abstraction
+          |
+          v
+ Remote Data Source (Dio)
+          |
+          v
+ Identity Service / Book Service / Transaction Service
+```
+
+Komunikasi aplikasi mobile:
+
+| Dari | Ke | Mekanisme | Keterangan |
+|---|---|---|---|
+| Splash/Auth UI | Identity Service | HTTP | Register, login, refresh session, profil user |
+| Catalog UI | Book Service | HTTP | List buku, detail buku, stok |
+| Borrow/Return UI | Transaction Service | HTTP + JWT | Borrow, return, active loan, history |
+| Auth Interceptor | Secure Storage | Local storage | Membaca token untuk request terproteksi |
+
+---
+
+## Tech Stack
+
+| Komponen | Teknologi |
+|---|---|
+| Framework Mobile | Flutter |
+| UI | Material 3 |
+| State Management | `flutter_bloc` |
+| Routing | `go_router` |
+| HTTP Client | `dio` |
+| Secure Storage | `flutter_secure_storage` |
+| Image Caching | `cached_network_image` |
+| Dependency Support | `provider` |
+| Idempotency Key | `uuid` |
+| Testing | `flutter_test`, `bloc_test`, `mocktail` |
+
+---
+
+## Cara Menjalankan
+
+### Prasyarat
+
+- Flutter SDK
+- Android Studio atau VS Code
+- Emulator Android/iOS atau device fisik
+- Backend service yang sudah berjalan di port `3000`, `3001`, dan `3002`
+
+### Opsi 1: Jalankan Dengan Konfigurasi Default
+
+Cara ini dipakai jika backend tersedia di `localhost`.
 
 ```bash
 flutter pub get
 flutter run
 ```
 
-Run tests:
+### Opsi 2: Android Fisik Dengan `adb reverse`
+
+Jika menjalankan pada device Android fisik, `localhost` di dalam device akan mengarah ke device itu sendiri. Jalankan:
 
 ```bash
-flutter test
+./run_android.sh
+flutter run
 ```
 
-## API Configuration
+Alternatif manual:
 
-By default, the app connects to backend services on `localhost`:
+```bash
+adb reverse tcp:3000 tcp:3000
+adb reverse tcp:3001 tcp:3001
+adb reverse tcp:3002 tcp:3002
+flutter run
+```
 
-| Service       | Port  | Base URL                  |
-|---------------|-------|---------------------------|
-| Identity      | 3000  | `http://localhost:3000`   |
-| Books         | 3001  | `http://localhost:3001`   |
-| Transactions  | 3002  | `http://localhost:3002`   |
+### Opsi 3: Override Host Dan Port Backend
 
-#### Running on a Physical Android Device (Port Forwarding)
-
-Since `localhost` inside a physical Android device points to the device itself, you must forward the ports from your computer to the phone:
-
-1. **VS Code (Recommended):** Use the pre-configured run option **`kita_flutter (with ADB reverse)`** from the Run & Debug panel. It will run `adb reverse` automatically before launching.
-2. **Helper Script:** Run the following terminal helper script in the project root:
-   ```bash
-   ./run_android.sh
-   ```
-3. **Manual CLI:** Run these commands manually in your computer's terminal:
-   ```bash
-   adb reverse tcp:3000 tcp:3000
-   adb reverse tcp:3001 tcp:3001
-   adb reverse tcp:3002 tcp:3002
-   ```
-
-Override via `--dart-define` at build time (e.g. to connect over Wi-Fi):
+Jika backend diakses lewat IP lain, gunakan `--dart-define`:
 
 ```bash
 flutter run --dart-define=API_HOST=192.168.1.100 \
-            --dart-define=IDENTITY_PORT=3000 \
-            --dart-define=BOOK_PORT=3001 \
-            --dart-define=TRANSACTION_PORT=3002
+  --dart-define=IDENTITY_PORT=3000 \
+  --dart-define=BOOK_PORT=3001 \
+  --dart-define=TRANSACTION_PORT=3002
 ```
 
+---
 
-## Mapping To soal.md
+## Konfigurasi Environment
 
-This Flutter app covers the required mobile flows from `soal.md`:
+Konfigurasi backend untuk aplikasi ini dibaca saat build melalui `--dart-define`.
 
-- Authentication: login and register
-- Katalog Buku: list, search, category filtering, stock display
-- Peminjaman: borrow flow with max-3 client rule and stock-zero blocking
-- Pengembalian: active loans with return flow
-- History: transaction history with status rendering
-- Documentation: this README explains run steps and how SOLID is applied
+| Variable | Keterangan | Default |
+|---|---|---|
+| `API_HOST` | Host backend utama | `localhost` |
+| `IDENTITY_PORT` | Port Identity Service | `3000` |
+| `BOOK_PORT` | Port Book Service | `3001` |
+| `TRANSACTION_PORT` | Port Transaction Service | `3002` |
 
-## Architecture
+Semua konfigurasi ini dibaca melalui `lib/core/network/backend_environment.dart`.
 
-```
+---
+
+## Demo Flow Mobile
+
+Contoh alur review dari sisi aplikasi Flutter:
+
+### 1. Register User Baru
+
+- Buka halaman register.
+- Isi nama, email, dan password.
+- Submit form dan pastikan user berhasil masuk ke alur login/session.
+
+### 2. Login
+
+- Login menggunakan akun yang valid.
+- Pastikan aplikasi menyimpan token dan masuk ke dashboard.
+
+### 3. Lihat Katalog Buku
+
+- Pastikan daftar buku tampil.
+- Coba search dan filter kategori.
+- Periksa stok tersedia pada card atau detail buku.
+
+### 4. Pinjam Buku
+
+- Buka detail buku dengan stok tersedia.
+- Tekan tombol pinjam.
+- Jika backend mengembalikan `PENDING`, tunggu sampai UI menerima status final.
+
+### 5. Lihat Buku Yang Sedang Dipinjam
+
+- Masuk ke halaman pinjaman aktif.
+- Pastikan transaksi borrow yang berhasil muncul di daftar.
+
+### 6. Kembalikan Buku
+
+- Tekan aksi return pada pinjaman aktif.
+- Jika backend mengembalikan `RETURN_PENDING`, tunggu sampai status final diterima.
+
+### 7. Lihat History
+
+- Buka halaman history.
+- Pastikan status seperti `PENDING`, `ACTIVE`, `RETURNED`, atau `CANCELLED` dirender dengan benar.
+
+---
+
+## Penerapan SOLID
+
+### Single Responsibility Principle
+
+Setiap bagian kode punya tanggung jawab yang jelas:
+
+- `presentation` menangani state UI, interaksi user, dan rendering halaman.
+- `domain` menyimpan model inti dan kontrak repository.
+- `data` menangani DTO, parsing response, remote data source, dan implementasi repository.
+- `bootstrap` merakit dependency aplikasi.
+
+### Open/Closed Principle
+
+Kode dibuat mudah diperluas tanpa mengubah banyak logic lama:
+
+- Feature baru dapat menambah repository implementation atau BLoC baru tanpa mengubah layer lain secara besar.
+- Widget umum seperti button, text field, error state, dan status badge dipisah agar bisa dipakai ulang.
+- Routing dan theme dipusatkan agar penambahan halaman tetap modular.
+
+### Liskov Substitution Principle
+
+Layer presentation bergantung pada abstraction repository, sehingga implementasi asli dapat diganti oleh mock/fake di test tanpa mengubah behavior yang diharapkan.
+
+### Interface Segregation Principle
+
+Interface dipisah per feature seperti auth, books, transactions, dan profile. Masing-masing BLoC atau Cubit hanya mengenal dependency yang memang dibutuhkan.
+
+### Dependency Inversion Principle
+
+Layer tingkat tinggi tidak bergantung langsung pada `Dio`, secure storage, atau detail API. Semua detail dihubungkan melalui constructor injection dari `AppBootstrap`.
+
+---
+
+## Struktur Folder
+
+```text
 lib/
-  app/         — App widget, router, theme
-  bootstrap/   — Dependency injection (AppBootstrap)
-  core/        — Shared: network (Dio), storage, error models, widgets
+  app/
+    app.dart                 entrypoint widget aplikasi
+    router/                  routing dan shell navigasi
+    theme/                   warna, spacing, dan theme Material
+  bootstrap/
+    app_bootstrap.dart       perakitan dependency
+  core/
+    auth/                    auth state notifier
+    constants/               konstanta aplikasi
+    error/                   model exception aplikasi
+    network/                 api client, interceptor, environment
+    storage/                 secure storage service
+    utils/                   polling dan refresh notifier
+    widgets/                 widget reusable
   features/
-    auth/       — Register, login, logout, token refresh
-    books/      — Catalog browse, search, detail, borrow
-    transactions/ — Active loans, return, history, async polling
-    profile/    — User profile, logout
+    auth/                    login, register, splash, auth bloc
+    books/                   katalog, detail buku, borrow
+    transactions/            active loans, return, history
+    profile/                 profil user dan logout
+test/
+  unit/                      unit test repository, dto, cubit, interceptor
+  bloc/                      bloc test per feature
+  widget/                    widget test halaman dan komponen
+  flow/                      flow test auth dan transaksi
+run_android.sh               helper adb reverse untuk Android fisik
 ```
 
-### Layer Rules
+---
 
-- **domain/** — entities, repository interfaces (pure Dart)
-- **data/** — DTOs, remote data sources, repository implementations
-- **presentation/** — BLoC/Cubit, pages, widgets
+## Testing Dan Kualitas Kode
 
-DTOs parse API responses in the `data` layer and are mapped to domain entities by repository implementations.
-
-This is a practical Clean Architecture setup for the project scope:
-
-- domain stays free of Flutter and Dio types
-- data handles DTO parsing and remote access
-- presentation handles BLoC/Cubit, pages, and widgets
-- dependencies are wired from `AppBootstrap`
-
-### State Management
-
-Each feature uses `flutter_bloc` with sealed state classes:
-
-| BLoC / Cubit      | Responsibility                    |
-|-------------------|-----------------------------------|
-| AuthBloc          | Login, register, logout, session  |
-| CatalogBloc       | Book list, search, category filter|
-| BookDetailBloc    | Single book detail                |
-| BorrowCubit       | Borrow action + async polling     |
-| ActiveLoansBloc   | Active loan list                  |
-| ReturnCubit       | Return action + async polling     |
-| HistoryBloc       | Transaction history               |
-| ProfileBloc       | Current user data                 |
-
-Cross-screen refresh after borrow/return is driven by `DashboardRefreshNotifier`.
-
-### Async Transaction Flow
-
-1. User taps "Pinjam Buku" or "Kembalikan"
-2. A UUID `idempotency_key` is generated
-3. Request is sent to the Transaction Service (port 3002)
-4. If response status is `PENDING` or `RETURN_PENDING`, the Cubit polls `GET /api/v1/transactions/:id` every 3 seconds (60s timeout)
-5. On terminal state: refresh dependent screens via `DashboardRefreshNotifier`
-6. On network retry: the original idempotency key is reused
-
-## Running Tests
+Menjalankan semua test:
 
 ```bash
 flutter test
 ```
 
-### Coverage
+Area yang ditest mencakup:
 
-| Type    | What's tested                                   |
-|---------|-------------------------------------------------|
-| Unit    | DTO parsing (Book, Transaction, ProfileUser, AuthToken) |
-| Unit    | BorrowCubit + ReturnCubit state machine + poll  |
-| BLoC    | AuthBloc login/register/logout flows            |
-| BLoC    | CatalogBloc loading/ready/error states          |
-| Widget  | Catalog page: loading, empty, error, data       |
-| Widget  | Book detail: CTA disabled states, error         |
-| Widget  | History card: status badge rendering            |
+- DTO parsing untuk auth, buku, transaksi, dan profil.
+- `AuthBloc`, `CatalogBloc`, `BookDetailBloc`, `ActiveLoansBloc`, `HistoryBloc`, dan `ProfileBloc`.
+- `BorrowCubit` dan `ReturnCubit`, termasuk polling status transaksi.
+- Widget katalog, detail buku, dan history card.
+- Auth flow dan transaction flow.
+- Auth interceptor dan remote data source tertentu.
 
-## Dependencies
+Jika ingin menjalankan analisis statis:
 
-| Package               | Purpose                              |
-|-----------------------|--------------------------------------|
-| `flutter_bloc`        | Presentation state management        |
-| `dio`                 | HTTP client with interceptors        |
-| `go_router`           | Declarative routing, auth redirects  |
-| `flutter_secure_storage` | Token persistence                 |
-| `cached_network_image` | Book cover caching + fallback       |
-| `equatable`           | Value equality for BLoC states       |
-| `uuid`                | Client-side idempotency keys         |
-| `mocktail` / `bloc_test` | Test mocking + BLoC testing       |
+```bash
+flutter analyze
+```
 
-## Key Features
+---
 
-- Splash-screen auth gate with token check
-- Register and login with form validation
-- Book catalog with search, category filters, pagination counts
-- Book detail with borrow CTA
-- Active loans with return action
-- Transaction history with status badges (pending, active, returned, cancelled)
-- Profile view with active loan summary and logout
-- Async transaction polling for borrow and return
-- Book cover caching with deterministic fallback (title initial on colored background)
-- Idempotency keys for borrow/return to prevent duplicate operations
-- Pull-to-refresh and retry on all list screens
-- Cross-screen data refresh after borrow/return
+## Catatan Integrasi Backend
 
-## SOLID Principles Implementation
+Aplikasi Flutter ini disiapkan untuk menggunakan backend dari repository terpisah.
 
-The codebase applies SOLID in a practical way that fits the size of this project:
+Endpoint utama untuk mobile:
 
-- **Single Responsibility Principle (SRP)**
-  - `Bloc`/`Cubit` classes manage screen state and user actions.
-  - Repository implementations map DTOs into domain models.
-  - Remote data sources isolate HTTP details from the rest of the app.
+| Fitur mobile dari soal | Endpoint backend |
+|---|---|
+| Login | `POST /api/v1/auth/token` |
+| Register | `POST /api/v1/auth/register` |
+| Profil user | `GET /api/v1/users/me` |
+| Katalog buku | `GET /api/v1/books` |
+| Detail buku | `GET /api/v1/books/:id` |
+| Peminjaman | `POST /api/v1/transactions/borrow` |
+| Pengembalian | `POST /api/v1/transactions/:id/return` |
+| Pinjaman aktif | `GET /api/v1/transactions/active` |
+| History transaksi | `GET /api/v1/transactions/history` |
+| Detail transaksi | `GET /api/v1/transactions/:id` |
 
-- **Open/Closed Principle (OCP)**
-  - Features can be extended by adding new repository implementations, states, or widgets without rewriting unrelated layers.
-  - Themes, routes, and reusable widgets keep presentation concerns modular.
+Status code penting yang ditangani aplikasi mobile:
 
-- **Liskov Substitution Principle (LSP)**
-  - UI and BLoC layers depend on repository abstractions, so mocked implementations can replace production ones in tests.
+| Status | Arti |
+|---|---|
+| `400` | Validasi input gagal |
+| `401` | Token tidak valid atau session habis |
+| `404` | Buku atau transaksi tidak ditemukan |
+| `409` | Konflik aturan bisnis, misalnya stok habis atau limit pinjam tercapai |
+| `500` | Gangguan server atau response tidak sesuai ekspektasi |
 
-- **Interface Segregation Principle (ISP)**
-  - Repositories are split by feature boundary: auth, books, transactions, profile.
-  - Presentation code only depends on the interfaces it actually needs.
+---
 
-- **Dependency Inversion Principle (DIP)**
-  - High-level layers depend on abstractions instead of HTTP/storage details.
-  - Repository implementations and data sources are assembled in `AppBootstrap` and injected downward.
+## Batasan
 
-## Notes
+- Repository ini hanya mencakup aplikasi Flutter, bukan backend, database, RabbitMQ, atau Docker Compose.
+- Validasi final JWT, limit pinjam, stok, sinkronisasi antar service, dan denda tetap ditentukan oleh backend.
+- Aplikasi mengasumsikan kontrak API backend tersedia dan konsisten dengan response DTO yang dipakai di layer `data`.
+- UI-level pagination belum diimplementasikan karena tidak menjadi kebutuhan utama mobile pada `soal.md`.
 
-- JWT enforcement, stock consistency across services, and RabbitMQ are backend concerns and are not fully verifiable from Flutter code alone.
-- UI-level pagination is not implemented because it is not required for the mobile scope in `soal.md`.
+---
+
+## Troubleshooting
+
+### Aplikasi Tidak Bisa Login Atau Memuat Data
+
+Periksa hal berikut:
+
+1. Backend sudah berjalan di port yang benar.
+2. Jika memakai Android fisik, `adb reverse` sudah dijalankan.
+3. Jika memakai IP lokal, pastikan `--dart-define=API_HOST=...` sesuai.
+
+### Android Fisik Tidak Bisa Mengakses `localhost`
+
+Jalankan:
+
+```bash
+adb reverse tcp:3000 tcp:3000
+adb reverse tcp:3001 tcp:3001
+adb reverse tcp:3002 tcp:3002
+```
+
+Atau gunakan helper:
+
+```bash
+./run_android.sh
+```
+
+### Borrow Atau Return Terlihat Lama Selesai
+
+Hal ini bisa terjadi jika backend mengembalikan status async awal seperti `PENDING` atau `RETURN_PENDING`.
+
+Yang dapat dicek:
+
+1. Pastikan endpoint detail transaksi backend bisa diakses.
+2. Pastikan backend worker async sedang berjalan normal.
+3. Periksa apakah status transaksi benar-benar belum final dari backend.
+
+### Token Terlihat Hilang Setelah Restart App
+
+Periksa apakah `flutter_secure_storage` dapat berjalan normal di device/emulator yang digunakan dan tidak ada proses uninstall/clear app data sebelum pengujian.

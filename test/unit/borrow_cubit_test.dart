@@ -47,7 +47,7 @@ void main() {
 
   group('BorrowCubit', () {
     blocTest<BorrowCubit, BorrowState>(
-      'emits completed on direct ACTIVE response',
+      'emits submitting then completed on direct ACTIVE response',
       setUp: () {
         when(() => transactionRepository.borrowBook(
               bookId: testBook.id,
@@ -60,17 +60,14 @@ void main() {
         transactionRepository: transactionRepository,
         dashboardRefreshNotifier: dashboardRefreshNotifier,
       ),
-      act: (cubit) => cubit.borrow(book: testBook, activeLoanCount: 1),
+      seed: () => const BorrowIdle(activeLoanCount: 1, activeLoanCountLoaded: true),
+      act: (cubit) => cubit.borrow(book: testBook),
       expect: () => [
-        isA<BorrowState>().having(
-          (s) => s.status,
-          'status',
-          BorrowStatus.submitting,
+        isA<BorrowSubmitting>().having(
+          (s) => s.activeLoanCount, 'activeLoanCount', 1,
         ),
-        isA<BorrowState>().having(
-          (s) => s.status,
-          'status',
-          BorrowStatus.completed,
+        isA<BorrowCompleted>().having(
+          (s) => s.activeLoanCount, 'activeLoanCount', 2,
         ),
       ],
       verify: (_) {
@@ -80,7 +77,7 @@ void main() {
     );
 
     blocTest<BorrowCubit, BorrowState>(
-      'emits submitting then pendingRemote on PENDING response',
+      'emits submitting then pending on PENDING response',
       setUp: () {
         when(() => transactionRepository.borrowBook(
               bookId: testBook.id,
@@ -91,13 +88,12 @@ void main() {
         transactionRepository: transactionRepository,
         dashboardRefreshNotifier: dashboardRefreshNotifier,
       ),
-      act: (cubit) => cubit.borrow(book: testBook, activeLoanCount: 0),
+      seed: () => const BorrowIdle(activeLoanCount: 0, activeLoanCountLoaded: true),
+      act: (cubit) => cubit.borrow(book: testBook),
       expect: () => [
-        isA<BorrowState>().having(
-          (s) => s.status, 'status', BorrowStatus.submitting,
-        ),
-        isA<BorrowState>().having(
-          (s) => s.status, 'status', BorrowStatus.pendingRemote,
+        isA<BorrowSubmitting>(),
+        isA<BorrowPending>().having(
+          (s) => s.transactionId, 'transactionId', 'loan-1',
         ),
       ],
     );
@@ -114,13 +110,12 @@ void main() {
         transactionRepository: transactionRepository,
         dashboardRefreshNotifier: dashboardRefreshNotifier,
       ),
-      act: (cubit) => cubit.borrow(book: testBook, activeLoanCount: 0),
+      seed: () => const BorrowIdle(activeLoanCount: 0, activeLoanCountLoaded: true),
+      act: (cubit) => cubit.borrow(book: testBook),
       expect: () => [
-        isA<BorrowState>().having(
-          (s) => s.status, 'status', BorrowStatus.submitting,
-        ),
-        isA<BorrowState>().having(
-          (s) => s.status, 'status', BorrowStatus.failed,
+        isA<BorrowSubmitting>(),
+        isA<BorrowFailed>().having(
+          (s) => s.errorMessage, 'errorMessage', 'Terjadi kesalahan yang tidak diketahui',
         ),
       ],
     );
@@ -137,9 +132,93 @@ void main() {
         transactionRepository: transactionRepository,
         dashboardRefreshNotifier: dashboardRefreshNotifier,
       ),
-      seed: () => const BorrowState(status: BorrowStatus.submitting),
-      act: (cubit) => cubit.borrow(book: testBook, activeLoanCount: 0),
+      seed: () => const BorrowSubmitting(activeLoanCount: 0, idempotencyKey: 'key-1'),
+      act: (cubit) => cubit.borrow(book: testBook),
       expect: () => [],
+    );
+
+    blocTest<BorrowCubit, BorrowState>(
+      'emits failed when activeLoanCount reaches max',
+      build: () => BorrowCubit(
+        transactionRepository: transactionRepository,
+        dashboardRefreshNotifier: dashboardRefreshNotifier,
+      ),
+      seed: () => const BorrowIdle(activeLoanCount: 3, activeLoanCountLoaded: true),
+      act: (cubit) => cubit.borrow(book: testBook),
+      expect: () => [
+        isA<BorrowFailed>().having(
+          (s) => s.errorMessage, 'errorMessage', 'Sudah mencapai maksimal 3 buku',
+        ),
+      ],
+      verify: (_) {
+        verifyNever(() => transactionRepository.borrowBook(
+              bookId: any(named: 'bookId'),
+              idempotencyKey: any(named: 'idempotencyKey'),
+            ));
+      },
+    );
+
+    blocTest<BorrowCubit, BorrowState>(
+      'keeps max-loan enforcement on retry after failed quota state',
+      build: () => BorrowCubit(
+        transactionRepository: transactionRepository,
+        dashboardRefreshNotifier: dashboardRefreshNotifier,
+      ),
+      seed: () => const BorrowFailed(
+        errorMessage: 'Sudah mencapai maksimal 3 buku',
+        idempotencyKey: '',
+        activeLoanCount: 3,
+      ),
+      act: (cubit) => cubit.borrow(book: testBook),
+      expect: () => [
+        isA<BorrowFailed>()
+            .having(
+              (s) => s.errorMessage,
+              'errorMessage',
+              'Sudah mencapai maksimal 3 buku',
+            )
+            .having(
+              (s) => s.activeLoanCount,
+              'activeLoanCount',
+              3,
+            ),
+      ],
+      verify: (_) {
+        verifyNever(() => transactionRepository.borrowBook(
+              bookId: any(named: 'bookId'),
+              idempotencyKey: any(named: 'idempotencyKey'),
+            ));
+      },
+    );
+
+    blocTest<BorrowCubit, BorrowState>(
+      'emits failed when book is out of stock',
+      build: () => BorrowCubit(
+        transactionRepository: transactionRepository,
+        dashboardRefreshNotifier: dashboardRefreshNotifier,
+      ),
+      seed: () => const BorrowIdle(activeLoanCount: 0, activeLoanCountLoaded: true),
+      act: (cubit) => cubit.borrow(
+        book: const Book(
+          id: 'book-empty',
+          title: 'Empty Book',
+          author: 'Author',
+          category: 'Fiksi',
+          stock: 0,
+          synopsis: '',
+        ),
+      ),
+      expect: () => [
+        isA<BorrowFailed>().having(
+          (s) => s.errorMessage, 'errorMessage', 'Stok buku habis',
+        ),
+      ],
+      verify: (_) {
+        verifyNever(() => transactionRepository.borrowBook(
+              bookId: any(named: 'bookId'),
+              idempotencyKey: any(named: 'idempotencyKey'),
+            ));
+      },
     );
   });
 }

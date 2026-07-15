@@ -75,8 +75,7 @@ class BookRemoteDataSourceImpl implements BookRemoteDataSource {
         throw const NetworkException('Gagal terhubung ke server');
       }
       throw ServerException(
-        e.response?.data?['message'] as String? ??
-            'Gagal memuat katalog buku',
+        extractErrorMessage(e, 'Gagal memuat katalog buku'),
       );
     }
   }
@@ -101,8 +100,7 @@ class BookRemoteDataSourceImpl implements BookRemoteDataSource {
         throw const ServerException('Buku tidak ditemukan');
       }
       throw ServerException(
-        e.response?.data?['message'] as String? ??
-            'Gagal memuat detail buku',
+        extractErrorMessage(e, 'Gagal memuat detail buku'),
       );
     }
   }

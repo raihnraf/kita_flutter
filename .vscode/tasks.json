@@ -1,0 +1,15 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "adb-reverse",
+      "type": "shell",
+      "command": "adb reverse tcp:3000 tcp:3000 && adb reverse tcp:3001 tcp:3001 && adb reverse tcp:3002 tcp:3002",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared"
+      }
+    }
+  ]
+}

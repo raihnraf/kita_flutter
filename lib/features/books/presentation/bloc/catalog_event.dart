@@ -16,3 +16,7 @@ final class CatalogSortChanged extends CatalogEvent {
 
   final BookSortMode sortMode;
 }
+
+final class CatalogNextPageRequested extends CatalogEvent {
+  const CatalogNextPageRequested();
+}

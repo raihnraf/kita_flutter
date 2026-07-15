@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kita_flutter/core/network/auth_interceptor.dart';
 import 'package:kita_flutter/core/storage/secure_storage_service.dart';
 import 'package:dio/dio.dart';
-import 'package:kita_flutter/core/network/backend_environment.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockSecureStorageService extends Mock implements SecureStorageService {}
@@ -17,7 +16,6 @@ void main() {
     storageService = MockSecureStorageService();
     interceptor = AuthInterceptor(
       storageService: storageService,
-      environment: const BackendEnvironment(),
     );
   });
 

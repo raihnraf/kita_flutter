@@ -174,24 +174,10 @@ class _LoginPageState extends State<LoginPage> {
                                           }
                                           return null;
                                         },
-                                        onFieldSubmitted: (_) => _submit(),
-                                      ),
-                                      const SizedBox(height: AppSpacing.xs),
-                                      Align(
-                                        alignment: Alignment.centerRight,
-                                        child: TextButton(
-                                          onPressed: () {},
-                                          child: Text(
-                                            'Lupa Kata Sandi?',
-                                            style: textTheme.labelLarge?.copyWith(
-                                              color: AppColors.primary,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: AppSpacing.md),
-                                      SizedBox(
+                                         onFieldSubmitted: (_) => _submit(),
+                                       ),
+                                       const SizedBox(height: AppSpacing.md),
+                                       SizedBox(
                                         width: double.infinity,
                                         child: FilledButton(
                                           onPressed: isLoading ? null : _submit,

@@ -48,7 +48,7 @@ void main() {
 
   group('ReturnCubit', () {
     blocTest<ReturnCubit, ReturnState>(
-      'completes on direct RETURNED response',
+      'emits submitting then completed on direct RETURNED response',
       setUp: () {
         when(() => transactionRepository.returnBook(
               transactionId: 'loan-1',
@@ -64,9 +64,8 @@ void main() {
       ),
       act: (cubit) => cubit.returnBook('loan-1'),
       expect: () => [
-        isA<ReturnState>().having(
-          (s) => s.status, 'status', ReturnStatus.submitting,
-        ),
+        isA<ReturnSubmitting>(),
+        isA<ReturnCompleted>(),
       ],
       verify: (_) {
         expect(completed, isTrue);
@@ -76,7 +75,7 @@ void main() {
     );
 
     blocTest<ReturnCubit, ReturnState>(
-      'emits submitting then pendingRemote on RETURN_PENDING response',
+      'emits submitting then pending on RETURN_PENDING response',
       setUp: () {
         when(() => transactionRepository.returnBook(
               transactionId: 'loan-1',
@@ -90,12 +89,8 @@ void main() {
       ),
       act: (cubit) => cubit.returnBook('loan-1'),
       expect: () => [
-        isA<ReturnState>().having(
-          (s) => s.status, 'status', ReturnStatus.submitting,
-        ),
-        isA<ReturnState>().having(
-          (s) => s.status, 'status', ReturnStatus.pendingRemote,
-        ),
+        isA<ReturnSubmitting>(),
+        isA<ReturnPending>(),
       ],
     );
 
@@ -114,11 +109,9 @@ void main() {
       ),
       act: (cubit) => cubit.returnBook('loan-1'),
       expect: () => [
-        isA<ReturnState>().having(
-          (s) => s.status, 'status', ReturnStatus.submitting,
-        ),
-        isA<ReturnState>().having(
-          (s) => s.status, 'status', ReturnStatus.failed,
+        isA<ReturnSubmitting>(),
+        isA<ReturnFailed>().having(
+          (s) => s.errorMessage, 'errorMessage', 'Terjadi kesalahan yang tidak diketahui',
         ),
       ],
       verify: (_) {
@@ -127,7 +120,7 @@ void main() {
     );
 
     blocTest<ReturnCubit, ReturnState>(
-      'emits pendingRemote then failed on ACTIVE fallback from poll',
+      'emits pending then failed on ACTIVE fallback from poll',
       setUp: () {
         when(() => transactionRepository.returnBook(
               transactionId: 'loan-1',
@@ -141,12 +134,8 @@ void main() {
       ),
       act: (cubit) => cubit.returnBook('loan-1'),
       expect: () => [
-        isA<ReturnState>().having(
-          (s) => s.status, 'status', ReturnStatus.submitting,
-        ),
-        isA<ReturnState>().having(
-          (s) => s.status, 'status', ReturnStatus.pendingRemote,
-        ),
+        isA<ReturnSubmitting>(),
+        isA<ReturnPending>(),
       ],
     );
   });

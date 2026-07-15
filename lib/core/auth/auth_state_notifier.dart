@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-class AuthNotifier extends ChangeNotifier {
+class AuthStateNotifier extends ChangeNotifier {
   bool _isAuthenticated = false;
 
   bool get isAuthenticated => _isAuthenticated;

@@ -16,7 +16,7 @@ abstract class TransactionRemoteDataSource {
   });
 
   Future<List<TransactionDTO>> getActiveLoans();
-  Future<List<TransactionDTO>> getHistory();
+  Future<List<TransactionDTO>> getHistory({int page = 1, int perPage = 20});
   Future<TransactionDTO> getTransactionById(String id);
 }
 
@@ -52,7 +52,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
         throw const NetworkException('Gagal terhubung ke server');
       }
       throw ServerException(
-        e.response?.data?['message'] as String? ?? 'Gagal meminjam buku',
+        extractErrorMessage(e, 'Gagal meminjam buku'),
       );
     }
   }
@@ -81,7 +81,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
         throw const NetworkException('Gagal terhubung ke server');
       }
       throw ServerException(
-        e.response?.data?['message'] as String? ?? 'Gagal mengembalikan buku',
+        extractErrorMessage(e, 'Gagal mengembalikan buku'),
       );
     }
   }
@@ -106,11 +106,15 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
   }
 
   @override
-  Future<List<TransactionDTO>> getHistory() async {
+  Future<List<TransactionDTO>> getHistory({int page = 1, int perPage = 20}) async {
     try {
       final uri = apiClient.resolve(
         ApiService.transactions,
         '/api/v1/transactions/history',
+        queryParameters: {
+          'page': page,
+          'per_page': perPage,
+        },
       );
 
       final response = await apiClient.dio.getUri(uri);

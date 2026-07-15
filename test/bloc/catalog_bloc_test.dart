@@ -142,5 +142,35 @@ void main() {
         ),
       ],
     );
+
+    blocTest<CatalogBloc, CatalogState>(
+      'emits loadMoreRunning then appends books on CatalogNextPageRequested',
+      setUp: () {
+        when(() => bookRepository.getBooks(
+              query: any(named: 'query'),
+              category: any(named: 'category'),
+              page: 2,
+            )).thenAnswer((_) async => (
+                books: <Book>[testBook('3', 'Book Three')],
+                total: 3,
+              ));
+      },
+      build: () => CatalogBloc(bookRepository: bookRepository),
+      seed: () => CatalogReady(
+        books: [testBook('1', 'Book One'), testBook('2', 'Book Two')],
+        total: 3,
+        page: 1,
+        hasReachedMax: false,
+      ),
+      act: (bloc) => bloc.add(const CatalogNextPageRequested()),
+      expect: () => [
+        isA<CatalogReady>().having((s) => s.isLoadMoreRunning, 'isLoadMoreRunning', true),
+        isA<CatalogReady>()
+            .having((s) => s.books.length, 'books length', 3)
+            .having((s) => s.page, 'page', 2)
+            .having((s) => s.hasReachedMax, 'hasReachedMax', true)
+            .having((s) => s.isLoadMoreRunning, 'isLoadMoreRunning', false),
+      ],
+    );
   });
 }

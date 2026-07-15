@@ -28,66 +28,42 @@ void main() {
   });
 
   group('Borrow Flow', () {
-    test('borrow allowed regardless of stock count (UI enforces limit)', () async {
+    test('borrow blocked when book is out of stock', () async {
       const outOfStockBook = Book(
         id: 'book-2', title: 'Sold Out', author: 'Author',
         category: 'Fiksi', stock: 0, synopsis: '',
       );
 
-      final loan = Loan(
-        id: 'loan-1', book: outOfStockBook,
-        dueDate: DateTime(2024, 2, 1),
-        status: TransactionStatus.active,
-      );
-
-      when(() => transactionRepository.borrowBook(
-            bookId: outOfStockBook.id,
-            idempotencyKey: any(named: 'idempotencyKey'),
-          )).thenAnswer((_) async => loan);
-      when(() => dashboardRefreshNotifier.notifyBorrowCompleted())
-          .thenReturn(null);
-
       final cubit = BorrowCubit(
         transactionRepository: transactionRepository,
         dashboardRefreshNotifier: dashboardRefreshNotifier,
       );
 
-      await cubit.borrow(book: outOfStockBook, activeLoanCount: 0);
+      await cubit.borrow(book: outOfStockBook);
 
-      expect(cubit.state.status, BorrowStatus.completed);
-      verify(() => transactionRepository.borrowBook(
-            bookId: outOfStockBook.id,
+      expect(cubit.state, isA<BorrowFailed>());
+      expect((cubit.state as BorrowFailed).errorMessage, 'Stok buku habis');
+      verifyNever(() => transactionRepository.borrowBook(
+            bookId: any(named: 'bookId'),
             idempotencyKey: any(named: 'idempotencyKey'),
-          )).called(1);
+          ));
     });
 
-    test('borrow processes even with 3 active loans (UI enforces limit)', () async {
-      final loan = Loan(
-        id: 'loan-1', book: testBook,
-        dueDate: DateTime(2024, 2, 1),
-        status: TransactionStatus.active,
-      );
-
-      when(() => transactionRepository.borrowBook(
-            bookId: testBook.id,
-            idempotencyKey: any(named: 'idempotencyKey'),
-          )).thenAnswer((_) async => loan);
-      when(() => dashboardRefreshNotifier.notifyBorrowCompleted())
-          .thenReturn(null);
-
+    test('borrow blocked when activeLoanCount reaches max', () async {
       final cubit = BorrowCubit(
         transactionRepository: transactionRepository,
         dashboardRefreshNotifier: dashboardRefreshNotifier,
       );
 
-      await cubit.borrow(book: testBook, activeLoanCount: 3);
+      cubit.emit(const BorrowIdle(activeLoanCount: 3, activeLoanCountLoaded: true));
+      await cubit.borrow(book: testBook);
 
-      expect(cubit.state.status, BorrowStatus.completed);
-      expect(cubit.state.activeLoanCount, 4);
-      verify(() => transactionRepository.borrowBook(
-            bookId: testBook.id,
+      expect(cubit.state, isA<BorrowFailed>());
+      expect((cubit.state as BorrowFailed).errorMessage, 'Sudah mencapai maksimal 3 buku');
+      verifyNever(() => transactionRepository.borrowBook(
+            bookId: any(named: 'bookId'),
             idempotencyKey: any(named: 'idempotencyKey'),
-          )).called(1);
+          ));
     });
 
     test('borrow blocked during submitting state', () async {
@@ -109,14 +85,14 @@ void main() {
       );
 
       // Fire borrow without awaiting to trigger submitting state
-      unawaited(cubit.borrow(book: testBook, activeLoanCount: 0));
+      unawaited(cubit.borrow(book: testBook));
       await Future.delayed(Duration.zero);
 
-      expect(cubit.state.status, BorrowStatus.submitting);
+      expect(cubit.state, isA<BorrowSubmitting>());
 
-      await cubit.borrow(book: testBook, activeLoanCount: 0);
+      await cubit.borrow(book: testBook);
 
-      expect(cubit.state.status, BorrowStatus.submitting);
+      expect(cubit.state, isA<BorrowSubmitting>());
       verify(() => transactionRepository.borrowBook(
             bookId: testBook.id,
             idempotencyKey: any(named: 'idempotencyKey'),
@@ -147,11 +123,11 @@ void main() {
       unawaited(cubit.returnBook('loan-1'));
       await Future.delayed(Duration.zero);
 
-      expect(cubit.state.status, ReturnStatus.submitting);
+      expect(cubit.state, isA<ReturnSubmitting>());
 
       await cubit.returnBook('loan-1');
 
-      expect(cubit.state.status, ReturnStatus.submitting);
+      expect(cubit.state, isA<ReturnSubmitting>());
       verify(() => transactionRepository.returnBook(
             transactionId: 'loan-1',
             idempotencyKey: any(named: 'idempotencyKey'),
@@ -179,7 +155,8 @@ void main() {
         dashboardRefreshNotifier: dashboardRefreshNotifier,
       );
 
-      await cubit.borrow(book: testBook, activeLoanCount: 1);
+      cubit.emit(const BorrowIdle(activeLoanCount: 1, activeLoanCountLoaded: true));
+      await cubit.borrow(book: testBook);
 
       verify(() => dashboardRefreshNotifier.notifyBorrowCompleted()).called(1);
     });

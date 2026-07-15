@@ -53,6 +53,7 @@ void main() {
   setUp(() {
     bookRepo = MockBookRepository();
     txnRepo = MockTransactionRepository();
+    when(() => txnRepo.getActiveLoans()).thenAnswer((_) async => []);
   });
 
   testWidgets('shows Pinjam Buku button enabled when available', (tester) async {

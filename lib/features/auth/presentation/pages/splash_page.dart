@@ -261,8 +261,8 @@ class _SplashPageState extends State<SplashPage>
             // Bottom Content: Loader + Message (Symmetrical and out of the way of the center)
             Positioned(
               bottom: 64,
-              left: 0,
-              right: 0,
+              left: 32,
+              right: 32,
               child: AnimatedBuilder(
                 animation: _introController,
                 builder: (context, child) {
@@ -271,28 +271,67 @@ class _SplashPageState extends State<SplashPage>
                     child: child,
                   );
                 },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(AppColors.onPrimary),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      AppStrings.splashMessage,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: AppColors.onPrimary.withOpacity(0.7),
-                        letterSpacing: 0.75,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
+                child: BlocBuilder<AuthBloc, AuthState>(
+                  builder: (context, state) {
+                    if (state is AuthError) {
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.cloud_off_rounded,
+                            color: AppColors.error,
+                            size: 32,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            state.message,
+                            textAlign: TextAlign.center,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: AppColors.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              context
+                                  .read<AuthBloc>()
+                                  .add(const AuthCheckRequested());
+                            },
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: const Text('Coba Lagi'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: colorScheme.primaryContainer,
+                              foregroundColor: colorScheme.onPrimaryContainer,
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.onPrimary),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          AppStrings.splashMessage,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: AppColors.onPrimary.withOpacity(0.7),
+                            letterSpacing: 0.75,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),

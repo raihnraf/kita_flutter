@@ -3,43 +3,74 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/error/app_exception.dart';
+import '../../../../core/utils/async_poller.dart';
 import '../../../../core/utils/dashboard_refresh_notifier.dart';
 import '../../../../features/transactions/domain/models/transaction.dart';
 import '../../../../features/transactions/domain/repositories/transaction_repository.dart';
 import '../../domain/models/book.dart';
 
-enum BorrowStatus { idle, submitting, pendingRemote, completed, failed }
-
-class BorrowState {
+sealed class BorrowState {
   const BorrowState({
-    this.status = BorrowStatus.idle,
-    this.errorMessage,
-    this.transactionId,
-    this.activeLoanCount = 0,
+    required this.activeLoanCount,
+    this.activeBookIds = const {},
   });
 
-  final BorrowStatus status;
-  final String? errorMessage;
-  final String? transactionId;
   final int activeLoanCount;
+  final Set<String> activeBookIds;
+}
 
-  BorrowState copyWith({
-    BorrowStatus? status,
-    String? errorMessage,
-    String? transactionId,
-    int? activeLoanCount,
-    bool clearError = false,
-    bool clearTransactionId = false,
-  }) {
-    return BorrowState(
-      status: status ?? this.status,
-      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
-      transactionId: clearTransactionId
-          ? null
-          : (transactionId ?? this.transactionId),
-      activeLoanCount: activeLoanCount ?? this.activeLoanCount,
-    );
-  }
+final class BorrowIdle extends BorrowState {
+  const BorrowIdle({
+    super.activeLoanCount = 0,
+    this.activeLoanCountLoaded = false,
+    this.activeLoanCountLoadFailed = false,
+    super.activeBookIds = const {},
+  });
+
+  final bool activeLoanCountLoaded;
+  final bool activeLoanCountLoadFailed;
+}
+
+final class BorrowSubmitting extends BorrowState {
+  const BorrowSubmitting({
+    required super.activeLoanCount,
+    required this.idempotencyKey,
+    super.activeBookIds = const {},
+  });
+
+  final String idempotencyKey;
+}
+
+final class BorrowPending extends BorrowState {
+  const BorrowPending({
+    required this.transactionId,
+    required super.activeLoanCount,
+    required this.idempotencyKey,
+    super.activeBookIds = const {},
+  });
+
+  final String transactionId;
+  final String idempotencyKey;
+}
+
+final class BorrowCompleted extends BorrowState {
+  const BorrowCompleted({
+    required super.activeLoanCount,
+    super.activeBookIds = const {},
+  });
+}
+
+final class BorrowFailed extends BorrowState {
+  const BorrowFailed({
+    required this.errorMessage,
+    required this.idempotencyKey,
+    required super.activeLoanCount,
+    super.activeBookIds = const {},
+  });
+
+  final String errorMessage;
+  final String idempotencyKey;
 }
 
 class BorrowCubit extends Cubit<BorrowState> {
@@ -47,8 +78,8 @@ class BorrowCubit extends Cubit<BorrowState> {
     required TransactionRepository transactionRepository,
     required DashboardRefreshNotifier dashboardRefreshNotifier,
   })  : _transactionRepository = transactionRepository,
-        _dashboardRefreshNotifier = dashboardRefreshNotifier,
-        super(const BorrowState());
+         _dashboardRefreshNotifier = dashboardRefreshNotifier,
+        super(const BorrowIdle());
 
   final TransactionRepository _transactionRepository;
   final DashboardRefreshNotifier _dashboardRefreshNotifier;
@@ -56,6 +87,10 @@ class BorrowCubit extends Cubit<BorrowState> {
   static const _uuid = Uuid();
   static const _pollInterval = Duration(seconds: 3);
   static const _pollTimeout = Duration(seconds: 60);
+  static const _poller = AsyncPoller(
+    interval: _pollInterval,
+    timeout: _pollTimeout,
+  );
 
   bool _isPolling = false;
 
@@ -68,21 +103,57 @@ class BorrowCubit extends Cubit<BorrowState> {
   Future<void> loadActiveLoans() async {
     try {
       final loans = await _transactionRepository.getActiveLoans();
-      emit(state.copyWith(activeLoanCount: loans.length));
-    } catch (_) {}
+      final bookIds = loans.map((l) => l.book.id).toSet();
+      emit(BorrowIdle(
+        activeLoanCount: loans.length,
+        activeLoanCountLoaded: true,
+        activeLoanCountLoadFailed: false,
+        activeBookIds: bookIds,
+      ));
+    } catch (_) {
+      emit(const BorrowIdle(
+        activeLoanCount: 0,
+        activeLoanCountLoaded: false,
+        activeLoanCountLoadFailed: true,
+        activeBookIds: {},
+      ));
+    }
   }
 
-  Future<void> borrow({required Book book, required int activeLoanCount}) async {
-    if (state.status == BorrowStatus.submitting ||
-        state.status == BorrowStatus.pendingRemote) {
+  Future<void> borrow({required Book book}) async {
+    if (state is BorrowSubmitting || state is BorrowPending) {
       return;
     }
 
-    final idempotencyKey = _uuid.v4();
+    final activeCount = _activeLoanCount;
+    final activeBookIds = state.activeBookIds;
 
-    emit(state.copyWith(
-      status: BorrowStatus.submitting,
-      activeLoanCount: activeLoanCount,
+    if (activeCount >= 3) {
+      emit(BorrowFailed(
+        errorMessage: 'Sudah mencapai maksimal 3 buku',
+        idempotencyKey: '',
+        activeLoanCount: activeCount,
+        activeBookIds: activeBookIds,
+      ));
+      return;
+    }
+
+    if (book.stock <= 0) {
+      emit(BorrowFailed(
+        errorMessage: 'Stok buku habis',
+        idempotencyKey: '',
+        activeLoanCount: activeCount,
+        activeBookIds: activeBookIds,
+      ));
+      return;
+    }
+
+    final idempotencyKey = _extractIdempotencyKey() ?? _uuid.v4();
+
+    emit(BorrowSubmitting(
+      activeLoanCount: activeCount,
+      idempotencyKey: idempotencyKey,
+      activeBookIds: activeBookIds,
     ));
 
     try {
@@ -92,77 +163,115 @@ class BorrowCubit extends Cubit<BorrowState> {
       );
 
       if (loan.status == TransactionStatus.pending) {
-        emit(state.copyWith(
-          status: BorrowStatus.pendingRemote,
+        emit(BorrowPending(
           transactionId: loan.id,
+          activeLoanCount: activeCount,
+          idempotencyKey: idempotencyKey,
+          activeBookIds: activeBookIds,
         ));
         unawaited(_startPolling(loan.id));
       } else if (loan.status == TransactionStatus.active) {
-        emit(state.copyWith(
-          status: BorrowStatus.completed,
-          activeLoanCount: activeLoanCount + 1,
+        emit(BorrowCompleted(
+          activeLoanCount: activeCount + 1,
+          activeBookIds: {...activeBookIds, book.id},
         ));
         _dashboardRefreshNotifier.notifyBorrowCompleted();
       } else {
-        emit(state.copyWith(
-          status: BorrowStatus.failed,
+        emit(BorrowFailed(
           errorMessage: 'Status tidak dikenal: ${loan.status.name}',
+          idempotencyKey: idempotencyKey,
+          activeLoanCount: activeCount,
+          activeBookIds: activeBookIds,
         ));
       }
+    } on AppException catch (e) {
+      emit(BorrowFailed(
+        errorMessage: e.message,
+        idempotencyKey: idempotencyKey,
+        activeLoanCount: activeCount,
+        activeBookIds: activeBookIds,
+      ));
     } catch (e) {
-      emit(state.copyWith(
-        status: BorrowStatus.failed,
-        errorMessage: e.toString(),
+      emit(BorrowFailed(
+        errorMessage: 'Terjadi kesalahan yang tidak diketahui',
+        idempotencyKey: idempotencyKey,
+        activeLoanCount: activeCount,
+        activeBookIds: activeBookIds,
       ));
     }
   }
 
   void reset() {
     _cancelPolling();
-    emit(const BorrowState());
+    emit(const BorrowIdle());
+  }
+
+  String? _extractIdempotencyKey() {
+    return switch (state) {
+      BorrowSubmitting s => s.idempotencyKey,
+      BorrowPending s => s.idempotencyKey,
+      BorrowFailed s => s.idempotencyKey,
+      _ => null,
+    };
+  }
+
+  int get _activeLoanCount {
+    return switch (state) {
+      BorrowIdle s => s.activeLoanCount,
+      BorrowSubmitting s => s.activeLoanCount,
+      BorrowPending s => s.activeLoanCount,
+      BorrowCompleted s => s.activeLoanCount,
+      BorrowFailed s => s.activeLoanCount,
+    };
   }
 
   Future<void> _startPolling(String transactionId) async {
     _isPolling = true;
-    final start = DateTime.now();
+    final idempotencyKey = _extractIdempotencyKey() ?? '';
+    final activeCount = _activeLoanCount;
 
-    while (_isPolling && state.status == BorrowStatus.pendingRemote) {
-      if (DateTime.now().difference(start) > _pollTimeout) {
-        emit(state.copyWith(
-          status: BorrowStatus.failed,
+    await _poller.run(
+      shouldContinue: () => _isPolling && state is BorrowPending,
+      onTimeout: () async {
+        _cancelPolling();
+        emit(BorrowFailed(
           errorMessage:
               'Transaksi masih diproses. Silakan periksa kembali nanti.',
+          idempotencyKey: idempotencyKey,
+          activeLoanCount: activeCount,
+          activeBookIds: state.activeBookIds,
         ));
-        break;
-      }
+      },
+      onTick: () async {
+        try {
+          final loan = await _transactionRepository.getTransactionById(
+            transactionId,
+          );
+          if (!_isPolling || state is! BorrowPending) {
+            return;
+          }
 
-      await Future.delayed(_pollInterval);
-      if (!_isPolling || state.status != BorrowStatus.pendingRemote) break;
-
-      try {
-        final loan = await _transactionRepository.getTransactionById(transactionId);
-        if (!_isPolling || state.status != BorrowStatus.pendingRemote) break;
-
-        if (loan.status == TransactionStatus.active) {
-          _isPolling = false;
-          emit(state.copyWith(
-            status: BorrowStatus.completed,
-            activeLoanCount: state.activeLoanCount + 1,
-          ));
-          _dashboardRefreshNotifier.notifyBorrowCompleted();
-          break;
-        } else if (loan.status == TransactionStatus.cancelled) {
-          _isPolling = false;
-          emit(state.copyWith(
-            status: BorrowStatus.failed,
-            errorMessage: 'Peminjaman dibatalkan oleh sistem.',
-          ));
-          break;
+          if (loan.status == TransactionStatus.active) {
+            _cancelPolling();
+            emit(BorrowCompleted(
+              activeLoanCount: _activeLoanCount + 1,
+              activeBookIds: {...state.activeBookIds, loan.book.id},
+            ));
+            _dashboardRefreshNotifier.notifyBorrowCompleted();
+          } else if (loan.status == TransactionStatus.cancelled) {
+            _cancelPolling();
+            emit(BorrowFailed(
+              errorMessage: 'Peminjaman dibatalkan oleh sistem.',
+              idempotencyKey: idempotencyKey,
+              activeLoanCount: activeCount,
+              activeBookIds: state.activeBookIds,
+            ));
+          }
+        } catch (_) {
+          // Continue polling on error (transient network issues)
         }
-      } catch (_) {
-        // Continue polling on error (transient network issues)
-      }
-    }
+      },
+    );
   }
 
   void _cancelPolling() {

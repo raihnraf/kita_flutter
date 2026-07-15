@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/error/app_exception.dart';
 import '../../domain/models/book.dart';
 import '../../domain/repositories/book_repository.dart';
 
@@ -27,6 +28,7 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
         super(const CatalogInitial()) {
     on<CatalogLoaded>(_onLoaded);
     on<CatalogSortChanged>(_onSortChanged);
+    on<CatalogNextPageRequested>(_onNextPageRequested);
   }
 
   final BookRepository _bookRepository;
@@ -67,12 +69,55 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
         total: result.total,
         sortMode: sortMode,
         categories: categories,
+        page: 1,
+        hasReachedMax: result.books.length >= result.total,
+        isLoadMoreRunning: false,
+        query: event.query,
+        category: event.category,
+      ));
+    } on AppException catch (e) {
+      emit(CatalogError(
+        message: e.message,
+        categories: prevCategories,
       ));
     } catch (e) {
       emit(CatalogError(
-        message: e.toString(),
+        message: 'Terjadi kesalahan yang tidak diketahui',
         categories: prevCategories,
       ));
+    }
+  }
+
+  Future<void> _onNextPageRequested(
+    CatalogNextPageRequested event,
+    Emitter<CatalogState> emit,
+  ) async {
+    final current = state;
+    if (current is! CatalogReady) return;
+    if (current.hasReachedMax || current.isLoadMoreRunning) return;
+
+    emit(current.copyWith(isLoadMoreRunning: true));
+
+    try {
+      final nextPage = current.page + 1;
+      final result = await _bookRepository.getBooks(
+        query: current.query,
+        category: current.category,
+        page: nextPage,
+      );
+
+      final newBooks = List<Book>.from(current.books)..addAll(result.books);
+      final sortedBooks = _applySort(newBooks, current.sortMode);
+
+      emit(current.copyWith(
+        books: sortedBooks,
+        page: nextPage,
+        total: result.total,
+        hasReachedMax: newBooks.length >= result.total || result.books.isEmpty,
+        isLoadMoreRunning: false,
+      ));
+    } catch (_) {
+      emit(current.copyWith(isLoadMoreRunning: false));
     }
   }
 

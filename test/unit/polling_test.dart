@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kita_flutter/core/utils/dashboard_refresh_notifier.dart';
 import 'package:kita_flutter/features/books/domain/models/book.dart';
+import 'package:kita_flutter/features/books/presentation/cubit/borrow_cubit.dart';
 import 'package:kita_flutter/features/transactions/domain/models/transaction.dart';
 import 'package:kita_flutter/features/transactions/domain/repositories/transaction_repository.dart';
-import 'package:kita_flutter/features/books/presentation/cubit/borrow_cubit.dart';
 import 'package:kita_flutter/features/transactions/presentation/cubit/return_cubit.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -27,7 +27,8 @@ void main() {
 
   group('Idempotency Key', () {
     test('borrow reuses same idempotency key on retry', () async {
-      var capturedKey = '';
+      var callCount = 0;
+      String? capturedKey;
 
       when(() => transactionRepository.borrowBook(
             bookId: testBook.id,
@@ -35,6 +36,7 @@ void main() {
           )).thenAnswer((invocation) async {
         capturedKey = invocation.namedArguments[const Symbol('idempotencyKey')]
             as String;
+        callCount++;
         throw Exception('Network error');
       });
 
@@ -43,21 +45,21 @@ void main() {
         dashboardRefreshNotifier: dashboardRefreshNotifier,
       );
 
-      await cubit.borrow(book: testBook, activeLoanCount: 0);
+      await cubit.borrow(book: testBook);
       final firstKey = capturedKey;
-
-      cubit.reset();
-
-      await cubit.borrow(book: testBook, activeLoanCount: 0);
-      final secondKey = capturedKey;
-
       expect(firstKey, isNotEmpty);
+      expect(callCount, 1);
+
+      await cubit.borrow(book: testBook);
+      final secondKey = capturedKey;
       expect(secondKey, isNotEmpty);
-      expect(firstKey, isNot(secondKey));
+      expect(secondKey, equals(firstKey));
+      expect(callCount, 2);
     });
 
     test('return reuses same idempotency key on retry', () async {
-      var capturedKey = '';
+      var callCount = 0;
+      String? capturedKey;
 
       when(() => transactionRepository.returnBook(
             transactionId: 'loan-1',
@@ -65,6 +67,7 @@ void main() {
           )).thenAnswer((invocation) async {
         capturedKey = invocation.namedArguments[const Symbol('idempotencyKey')]
             as String;
+        callCount++;
         throw Exception('Network error');
       });
 
@@ -77,16 +80,18 @@ void main() {
       await cubit.returnBook('loan-1');
       final firstKey = capturedKey;
       expect(firstKey, isNotEmpty);
+      expect(callCount, 1);
 
       await cubit.returnBook('loan-1');
       final secondKey = capturedKey;
       expect(secondKey, isNotEmpty);
-      expect(firstKey, isNot(secondKey));
+      expect(secondKey, equals(firstKey));
+      expect(callCount, 2);
     });
   });
 
-  group('Polling State Machine', () {
-    test('borrow returns correct states for direct ACTIVE', () async {
+  group('State Machine', () {
+    test('borrow emits completed for direct ACTIVE', () async {
       final loan = Loan(
         id: 'loan-1', book: testBook,
         dueDate: DateTime(2024, 2, 1),
@@ -105,14 +110,15 @@ void main() {
         transactionRepository: transactionRepository,
         dashboardRefreshNotifier: dashboardRefreshNotifier,
       );
+      cubit.emit(const BorrowIdle(activeLoanCount: 1, activeLoanCountLoaded: true));
 
-      await cubit.borrow(book: testBook, activeLoanCount: 1);
+      await cubit.borrow(book: testBook);
 
-      expect(cubit.state.status, BorrowStatus.completed);
-      expect(cubit.state.activeLoanCount, 2);
+      expect(cubit.state, isA<BorrowCompleted>());
+      expect((cubit.state as BorrowCompleted).activeLoanCount, 2);
     });
 
-    test('borrow transitions to pendingRemote on PENDING', () async {
+    test('borrow emits pending for PENDING', () async {
       final loan = Loan(
         id: 'loan-1', book: testBook,
         dueDate: DateTime(2024, 2, 1),
@@ -130,13 +136,13 @@ void main() {
         dashboardRefreshNotifier: dashboardRefreshNotifier,
       );
 
-      await cubit.borrow(book: testBook, activeLoanCount: 0);
+      await cubit.borrow(book: testBook);
 
-      expect(cubit.state.status, BorrowStatus.pendingRemote);
-      expect(cubit.state.transactionId, 'loan-1');
+      expect(cubit.state, isA<BorrowPending>());
+      expect((cubit.state as BorrowPending).transactionId, 'loan-1');
     });
 
-    test('return transitions to pendingRemote on RETURN_PENDING', () async {
+    test('return emits pending for RETURN_PENDING', () async {
       final loan = Loan(
         id: 'loan-1', book: testBook,
         dueDate: DateTime(2024, 2, 1),
@@ -157,12 +163,12 @@ void main() {
 
       await cubit.returnBook('loan-1');
 
-      expect(cubit.state.status, ReturnStatus.pendingRemote);
-      expect(cubit.state.returningLoanId, 'loan-1');
+      expect(cubit.state, isA<ReturnPending>());
+      expect((cubit.state as ReturnPending).loanId, 'loan-1');
       expect(completed, isFalse);
     });
 
-    test('return completes on direct RETURNED', () async {
+    test('return emits completed on direct RETURNED', () async {
       final loan = Loan(
         id: 'loan-1', book: testBook,
         dueDate: DateTime(2024, 2, 1),

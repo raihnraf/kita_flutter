@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/error/app_exception.dart';
 import '../../domain/models/user.dart';
 import '../../domain/repositories/profile_repository.dart';
 
@@ -26,8 +27,10 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     try {
       final user = await _profileRepository.getProfile();
       emit(ProfileReady(user: user));
+    } on AppException catch (e) {
+      emit(ProfileError(message: e.message));
     } catch (e) {
-      emit(ProfileError(message: e.toString()));
+      emit(const ProfileError(message: 'Terjadi kesalahan yang tidak diketahui'));
     }
   }
 }

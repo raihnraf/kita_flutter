@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kita_flutter/core/storage/secure_storage_service.dart';
+import 'package:kita_flutter/core/error/app_exception.dart';
 import 'package:kita_flutter/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:kita_flutter/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:kita_flutter/features/auth/data/dto/auth_token_dto.dart';
@@ -36,16 +37,28 @@ void main() {
         verify(() => remoteDataSource.validateToken()).called(1);
       });
 
-      test('returns false when token exists but is invalid', () async {
+      test('returns false when token exists but is invalid (AuthException)', () async {
         when(() => storageService.readAccessToken())
             .thenAnswer((_) async => 'expired-token');
         when(() => remoteDataSource.validateToken())
-            .thenThrow(Exception('Unauthorized'));
+            .thenThrow(const AuthException('Sesi telah berakhir'));
 
         final result = await authRepository.isAuthenticated();
 
         expect(result, isFalse);
         verify(() => remoteDataSource.validateToken()).called(1);
+      });
+
+      test('rethrows NetworkException when network is down', () async {
+        when(() => storageService.readAccessToken())
+            .thenAnswer((_) async => 'valid-token');
+        when(() => remoteDataSource.validateToken())
+            .thenThrow(const NetworkException('Gagal terhubung ke server'));
+
+        expect(
+          () => authRepository.isAuthenticated(),
+          throwsA(isA<NetworkException>()),
+        );
       });
 
       test('returns false when token is null', () async {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/error/app_exception.dart';
 import '../../domain/models/book.dart';
 import '../../domain/repositories/book_repository.dart';
 
@@ -38,8 +39,10 @@ class BookDetailBloc extends Bloc<BookDetailEvent, BookDetailState> {
       } else {
         emit(const BookDetailError(message: 'Buku tidak ditemukan'));
       }
+    } on AppException catch (e) {
+      emit(BookDetailError(message: e.message));
     } catch (e) {
-      emit(BookDetailError(message: e.toString()));
+      emit(const BookDetailError(message: 'Terjadi kesalahan yang tidak diketahui'));
     }
   }
 }

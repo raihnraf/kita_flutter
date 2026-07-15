@@ -33,7 +33,10 @@ void main() {
     blocTest<HistoryBloc, HistoryState>(
       'emits [Loading, Ready] on successful load',
       setUp: () {
-        when(() => transactionRepository.getHistory())
+        when(() => transactionRepository.getHistory(
+              page: any(named: 'page'),
+              perPage: any(named: 'perPage'),
+            ))
             .thenAnswer((_) async => testTransactions);
       },
       build: () => HistoryBloc(
@@ -55,7 +58,10 @@ void main() {
     blocTest<HistoryBloc, HistoryState>(
       'emits [Loading, Error] on failed load',
       setUp: () {
-        when(() => transactionRepository.getHistory())
+        when(() => transactionRepository.getHistory(
+              page: any(named: 'page'),
+              perPage: any(named: 'perPage'),
+            ))
             .thenThrow(Exception('Network error'));
       },
       build: () => HistoryBloc(
@@ -65,6 +71,39 @@ void main() {
       expect: () => [
         isA<HistoryLoading>(),
         isA<HistoryError>(),
+      ],
+    );
+
+    blocTest<HistoryBloc, HistoryState>(
+      'emits loadMoreRunning then appends transactions on HistoryNextPageRequested',
+      setUp: () {
+        when(() => transactionRepository.getHistory(
+              page: 2,
+              perPage: 20,
+            )).thenAnswer((_) async => [
+                const HistoryTransaction(
+                  id: 'h-3',
+                  book: testBook,
+                  status: TransactionStatus.returned,
+                ),
+              ]);
+      },
+      build: () => HistoryBloc(
+        transactionRepository: transactionRepository,
+      ),
+      seed: () => HistoryReady(
+        transactions: testTransactions,
+        page: 1,
+        hasReachedMax: false,
+      ),
+      act: (bloc) => bloc.add(const HistoryNextPageRequested()),
+      expect: () => [
+        isA<HistoryReady>().having((s) => s.isLoadMoreRunning, 'isLoadMoreRunning', true),
+        isA<HistoryReady>()
+            .having((s) => s.transactions.length, 'transactions length', 3)
+            .having((s) => s.page, 'page', 2)
+            .having((s) => s.hasReachedMax, 'hasReachedMax', true)
+            .having((s) => s.isLoadMoreRunning, 'isLoadMoreRunning', false),
       ],
     );
   });

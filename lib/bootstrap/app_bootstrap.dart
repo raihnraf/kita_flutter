@@ -8,7 +8,7 @@ import '../core/network/backend_environment.dart';
 import '../core/storage/secure_storage_service.dart';
 import '../features/auth/data/datasources/auth_remote_data_source.dart';
 import '../features/auth/data/repositories/auth_repository_impl.dart';
-import '../features/auth/domain/models/auth_notifier.dart';
+import '../core/auth/auth_state_notifier.dart';
 import '../features/auth/domain/repositories/auth_repository.dart';
 import '../features/books/data/datasources/book_remote_data_source.dart';
 import '../features/books/data/repositories/book_repository_impl.dart';
@@ -31,12 +31,13 @@ class AppBootstrap {
     required this.transactionRepository,
     required this.dashboardRefreshNotifier,
     required this.appRouter,
+    required this.secureStorageService,
   });
 
   factory AppBootstrap.create() {
     final environment = BackendEnvironment.fromDartDefine();
     final storageService = SecureStorageService();
-    final authNotifier = AuthNotifier();
+    final authNotifier = AuthStateNotifier();
 
     final apiClient = _createApiClient(
       environment: environment,
@@ -46,6 +47,8 @@ class AppBootstrap {
     final authRemoteDataSource = AuthRemoteDataSourceImpl(
       apiClient: apiClient,
     );
+    apiClient.dio.interceptors.whereType<AuthInterceptor>().first.tokenRefreshHandler =
+        authRemoteDataSource.refreshToken;
     final authRepository = AuthRepositoryImpl(
       remoteDataSource: authRemoteDataSource,
       storageService: storageService,
@@ -70,7 +73,7 @@ class AppBootstrap {
     );
     final profileRepository = ProfileRepositoryImpl(
       remoteDataSource: profileRemoteDataSource,
-      transactionRepository: transactionRepository,
+      transactionRemoteDataSource: transactionRemoteDataSource,
     );
 
     final dashboardRefreshNotifier = DashboardRefreshNotifier();
@@ -84,13 +87,14 @@ class AppBootstrap {
       transactionRepository: transactionRepository,
       dashboardRefreshNotifier: dashboardRefreshNotifier,
       appRouter: AppRouter(authNotifier: authNotifier),
+      secureStorageService: storageService,
     );
   }
 
   factory AppBootstrap.forTesting() {
     const environment = BackendEnvironment();
     final storageService = SecureStorageService();
-    final authNotifier = AuthNotifier();
+    final authNotifier = AuthStateNotifier();
 
     final apiClient = _createApiClient(
       environment: environment,
@@ -100,6 +104,8 @@ class AppBootstrap {
     final authRemoteDataSource = AuthRemoteDataSourceImpl(
       apiClient: apiClient,
     );
+    apiClient.dio.interceptors.whereType<AuthInterceptor>().first.tokenRefreshHandler =
+        authRemoteDataSource.refreshToken;
     final authRepository = AuthRepositoryImpl(
       remoteDataSource: authRemoteDataSource,
       storageService: storageService,
@@ -124,7 +130,7 @@ class AppBootstrap {
     );
     final profileRepository = ProfileRepositoryImpl(
       remoteDataSource: profileRemoteDataSource,
-      transactionRepository: transactionRepository,
+      transactionRemoteDataSource: transactionRemoteDataSource,
     );
 
     final dashboardRefreshNotifier = DashboardRefreshNotifier();
@@ -138,6 +144,7 @@ class AppBootstrap {
       transactionRepository: transactionRepository,
       dashboardRefreshNotifier: dashboardRefreshNotifier,
       appRouter: AppRouter(authNotifier: authNotifier),
+      secureStorageService: storageService,
     );
   }
 
@@ -150,20 +157,20 @@ class AppBootstrap {
       interceptors: [
         AuthInterceptor(
           storageService: storageService,
-          environment: environment,
         ),
       ],
     );
   }
 
   final BackendEnvironment environment;
-  final AuthNotifier authNotifier;
+  final AuthStateNotifier authNotifier;
   final AuthRepository authRepository;
   final ProfileRepository profileRepository;
   final BookRepository bookRepository;
   final TransactionRepository transactionRepository;
   final DashboardRefreshNotifier dashboardRefreshNotifier;
   final AppRouter appRouter;
+  final SecureStorageService secureStorageService;
 
   Widget createApp() {
     return PustakaLiteApp(
@@ -175,5 +182,9 @@ class AppBootstrap {
       dashboardRefreshNotifier: dashboardRefreshNotifier,
       appRouter: appRouter,
     );
+  }
+
+  Future<void> dispose() async {
+    await secureStorageService.dispose();
   }
 }

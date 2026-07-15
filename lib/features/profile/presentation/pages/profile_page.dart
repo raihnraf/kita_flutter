@@ -5,8 +5,10 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/utils/dashboard_refresh_notifier.dart';
 import '../../../../features/auth/presentation/bloc/auth_bloc.dart';
+import '../../domain/models/user.dart';
 import '../../domain/repositories/profile_repository.dart';
 import '../bloc/profile_bloc.dart';
+import '../../../../core/widgets/app_error_widget.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -85,11 +87,12 @@ class _ProfileViewState extends State<_ProfileView> {
     );
   }
 
-  Widget _buildHeader(dynamic user, TextTheme textTheme) {
-    final initials = user.fullName.isNotEmpty
+  Widget _buildHeader(User user, TextTheme textTheme) {
+    final initials = user.fullName.trim().isNotEmpty
         ? user.fullName
             .trim()
             .split(' ')
+            .where((e) => e.isNotEmpty)
             .map((e) => e[0])
             .take(2)
             .join()
@@ -279,9 +282,9 @@ class _ProfileViewState extends State<_ProfileView> {
     );
   }
 
-  Widget _buildLoansCard(dynamic user, TextTheme textTheme) {
+  Widget _buildLoansCard(User user, TextTheme textTheme) {
     const limit = 3;
-    final usageFraction = (user.activeLoansCount as int).clamp(0, limit) / limit;
+    final usageFraction = user.activeLoansCount.clamp(0, limit) / limit;
     final isLimitReached = user.activeLoansCount >= limit;
 
     return Container(
@@ -370,7 +373,7 @@ class _ProfileViewState extends State<_ProfileView> {
     );
   }
 
-  Widget _buildInfoSection(dynamic user, TextTheme textTheme) {
+  Widget _buildInfoSection(User user, TextTheme textTheme) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
@@ -505,41 +508,10 @@ class _ProfileViewState extends State<_ProfileView> {
   }
 
   Widget _buildErrorState(BuildContext context, String message) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: 48,
-              color: AppColors.error.withOpacity(0.7),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Gagal memuat profil',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.onSurfaceVariant.withOpacity(0.7),
-                  ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton.icon(
-              onPressed: _refresh,
-              icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('Coba Lagi'),
-            ),
-          ],
-        ),
-      ),
+    return AppErrorWidget(
+      title: 'Gagal memuat profil',
+      message: message,
+      onRetry: _refresh,
     );
   }
 }

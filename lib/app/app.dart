@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart' show ChangeNotifierProvider, MultiProvider;
 
-import '../features/auth/domain/models/auth_notifier.dart';
+import '../core/auth/auth_state_notifier.dart';
 import '../features/auth/domain/repositories/auth_repository.dart';
 import '../features/auth/presentation/bloc/auth_bloc.dart';
 import '../features/books/domain/repositories/book_repository.dart';
@@ -24,7 +24,7 @@ class PustakaLiteApp extends StatefulWidget {
     super.key,
   });
 
-  final AuthNotifier authNotifier;
+  final AuthStateNotifier authNotifier;
   final AuthRepository authRepository;
   final ProfileRepository profileRepository;
   final BookRepository bookRepository;

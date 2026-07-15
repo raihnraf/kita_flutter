@@ -8,6 +8,7 @@ import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/utils/dashboard_refresh_notifier.dart';
+import '../../../../core/widgets/app_error_widget.dart';
 import '../../domain/models/book.dart';
 import '../bloc/catalog_bloc.dart';
 import '../widgets/book_card.dart';
@@ -37,12 +38,14 @@ class _CatalogViewState extends State<_CatalogView> {
   String _selectedCategory = 'Semua';
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
+  final _scrollController = ScrollController();
   Timer? _debounce;
   DashboardRefreshNotifier? _refreshNotifier;
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshNotifier = context.read<DashboardRefreshNotifier>();
       _refreshNotifier?.addListener(_onRefresh);
@@ -55,7 +58,21 @@ class _CatalogViewState extends State<_CatalogView> {
     _debounce?.cancel();
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (_isBottom) {
+      context.read<CatalogBloc>().add(const CatalogNextPageRequested());
+    }
+  }
+
+  bool get _isBottom {
+    if (!_scrollController.hasClients) return false;
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    final currentScroll = _scrollController.offset;
+    return currentScroll >= (maxScroll * 0.9);
   }
 
   void _dispatchLoad({String? query, String? category}) {
@@ -265,8 +282,19 @@ class _CatalogViewState extends State<_CatalogView> {
                   CatalogLoading() => const Center(
                       child: CircularProgressIndicator(),
                     ),
-                  CatalogReady(:final books, :final total) =>
-                    _buildBookList(context, books, total),
+                  CatalogReady(
+                    :final books,
+                    :final total,
+                    :final hasReachedMax,
+                    :final isLoadMoreRunning
+                  ) =>
+                    _buildBookList(
+                      context,
+                      books,
+                      total,
+                      hasReachedMax,
+                      isLoadMoreRunning,
+                    ),
                   CatalogError(:final message) =>
                     _buildErrorState(message),
                 };
@@ -282,16 +310,21 @@ class _CatalogViewState extends State<_CatalogView> {
     BuildContext context,
     List<Book> books,
     int total,
+    bool hasReachedMax,
+    bool isLoadMoreRunning,
   ) {
     if (books.isEmpty) {
       return _buildEmptyState();
     }
 
+    final hasLoader = !hasReachedMax || isLoadMoreRunning;
+
     return RefreshIndicator(
       onRefresh: _onRefresh,
       child: ListView.separated(
+        controller: _scrollController,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        itemCount: books.length + 1,
+        itemCount: books.length + 1 + (hasLoader ? 1 : 0),
         separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
         itemBuilder: (context, index) {
           if (index == 0) {
@@ -305,6 +338,18 @@ class _CatalogViewState extends State<_CatalogView> {
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: AppColors.onSurfaceVariant,
                     ),
+              ),
+            );
+          }
+          if (index == books.length + 1) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+              child: Center(
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
               ),
             );
           }
@@ -371,28 +416,39 @@ class _CatalogViewState extends State<_CatalogView> {
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    return RefreshIndicator(
+      onRefresh: _onRefresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          Icon(
-            Icons.library_books_outlined,
-            size: 64,
-            color: AppColors.onSurfaceVariant.withOpacity(0.4),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            'Tidak ada buku ditemukan',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppColors.onSurfaceVariant,
-                ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Coba ubah kata kunci atau kategori',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.onSurfaceVariant.withOpacity(0.7),
-                ),
+          SizedBox(
+            height: MediaQuery.of(context).size.height * 0.5,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.library_books_outlined,
+                    size: 64,
+                    color: AppColors.onSurfaceVariant.withOpacity(0.4),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    'Tidak ada buku ditemukan',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Coba ubah kata kunci atau kategori',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppColors.onSurfaceVariant.withOpacity(0.7),
+                        ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -400,41 +456,11 @@ class _CatalogViewState extends State<_CatalogView> {
   }
 
   Widget _buildErrorState(String message) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: 48,
-              color: AppColors.error.withOpacity(0.7),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Gagal memuat katalog',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.onSurfaceVariant.withOpacity(0.7),
-                  ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton.icon(
-              onPressed: _onRefresh,
-              icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('Coba Lagi'),
-            ),
-          ],
-        ),
-      ),
+    return AppErrorWidget(
+      title: 'Gagal memuat katalog',
+      message: message,
+      onRetry: _onRefresh,
+      onRefresh: _onRefresh,
     );
   }
 }

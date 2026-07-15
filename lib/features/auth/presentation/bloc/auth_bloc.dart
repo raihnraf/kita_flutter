@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/error/app_exception.dart';
 import '../../domain/repositories/auth_repository.dart';
 
 part 'auth_event.dart';
@@ -44,11 +45,17 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     emit(const AuthLoading());
-    final authenticated = await _authRepository.isAuthenticated();
-    if (authenticated) {
-      emit(const Authenticated());
-    } else {
-      emit(const Unauthenticated());
+    try {
+      final authenticated = await _authRepository.isAuthenticated();
+      if (authenticated) {
+        emit(const Authenticated());
+      } else {
+        emit(const Unauthenticated());
+      }
+    } on AppException catch (e) {
+      emit(AuthError(message: e.message));
+    } catch (_) {
+      emit(const AuthError(message: 'Gagal terhubung ke server'));
     }
   }
 
@@ -60,8 +67,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       await _authRepository.login(event.email, event.password);
       emit(const Authenticated());
+    } on AppException catch (e) {
+      emit(AuthError(message: e.message));
     } catch (e) {
-      emit(AuthError(message: e.toString()));
+      emit(const AuthError(message: 'Terjadi kesalahan yang tidak diketahui'));
     }
   }
 
@@ -77,8 +86,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         event.password,
       );
       emit(const RegisterSuccess());
+    } on AppException catch (e) {
+      emit(AuthError(message: e.message));
     } catch (e) {
-      emit(AuthError(message: e.toString()));
+      emit(const AuthError(message: 'Terjadi kesalahan yang tidak diketahui'));
     }
   }
 

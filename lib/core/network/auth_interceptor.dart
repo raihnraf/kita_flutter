@@ -1,17 +1,24 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 
+import '../../features/auth/data/dto/auth_token_dto.dart';
+import '../error/app_exception.dart';
 import '../storage/secure_storage_service.dart';
-import 'backend_environment.dart';
 
 class AuthInterceptor extends QueuedInterceptor {
   AuthInterceptor({
     required SecureStorageService storageService,
-    required BackendEnvironment environment,
-  })  : _storageService = storageService,
-        _environment = environment;
+  })  : _storageService = storageService;
 
   final SecureStorageService _storageService;
-  final BackendEnvironment _environment;
+
+  Future<AuthTokenDTO>? _refreshFuture;
+  Future<AuthTokenDTO> Function(String refreshToken)? _tokenRefreshHandler;
+
+  set tokenRefreshHandler(Future<AuthTokenDTO> Function(String refreshToken) handler) {
+    _tokenRefreshHandler = handler;
+  }
 
   late final _refreshDio = Dio(BaseOptions(
     connectTimeout: const Duration(seconds: 15),
@@ -24,21 +31,24 @@ class AuthInterceptor extends QueuedInterceptor {
   void onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
-  ) async {
+  ) {
     final path = options.path;
     if (path.contains('/api/v1/auth/token') || path.contains('/api/v1/auth/register')) {
       return handler.next(options);
     }
 
-    final token = await _storageService.readAccessToken();
-    if (token != null && token.isNotEmpty) {
-      options.headers['Authorization'] = 'Bearer $token';
-    }
-    handler.next(options);
+    _storageService.readAccessToken().then((token) {
+      if (token != null && token.isNotEmpty) {
+        options.headers['Authorization'] = 'Bearer $token';
+      }
+      handler.next(options);
+    }).catchError((dynamic _) {
+      handler.next(options);
+    });
   }
 
   @override
-  void onError(DioException err, ErrorInterceptorHandler handler) async {
+  void onError(DioException err, ErrorInterceptorHandler handler) {
     if (err.response?.statusCode == 401) {
       final requestOptions = err.requestOptions;
 
@@ -46,55 +56,106 @@ class AuthInterceptor extends QueuedInterceptor {
         return handler.next(err);
       }
 
-      final refreshToken = await _storageService.readRefreshToken();
-      if (refreshToken == null || refreshToken.isEmpty) {
-        await _storageService.clearSession();
-        return handler.next(err);
-      }
+      final requestToken = requestOptions.headers['Authorization']
+          ?.toString()
+          .replaceFirst('Bearer ', '')
+          .trim();
 
-      try {
-        final refreshUri = _environment.identityBaseUri.replace(path: '/api/v1/auth/token');
-
-        final response = await _refreshDio.postUri(
-          refreshUri,
-          data: {
-            'grant_type': 'refresh_token',
-            'refresh_token': refreshToken,
-          },
-          options: Options(
-            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-          ),
-        );
-
-        final raw = response.data as Map<String, dynamic>;
-        final data = raw['data'] as Map<String, dynamic>;
-        final newAccessToken = data['access_token'] as String;
-        final newRefreshToken = data['refresh_token'] as String?;
-
-        await _storageService.writeAccessToken(newAccessToken);
-        if (newRefreshToken != null && newRefreshToken.isNotEmpty) {
-          await _storageService.writeRefreshToken(newRefreshToken);
+      _storageService.readAccessToken().then((currentAccessToken) {
+        if (currentAccessToken != null &&
+            currentAccessToken.isNotEmpty &&
+            currentAccessToken != requestToken) {
+          // Token has already been refreshed by another request in the queue.
+          // Retry immediately with the new access token.
+          requestOptions.headers['Authorization'] = 'Bearer $currentAccessToken';
+          _refreshDio.requestUri(
+            requestOptions.uri,
+            data: requestOptions.data,
+            options: Options(
+              method: requestOptions.method,
+              headers: requestOptions.headers,
+              contentType: requestOptions.contentType,
+            ),
+          ).then((responseRetry) {
+            handler.resolve(responseRetry);
+          }).catchError((dynamic e) {
+            handler.next(err);
+          });
+          return;
         }
 
-        requestOptions.headers['Authorization'] = 'Bearer $newAccessToken';
+        _storageService.readRefreshToken().then((refreshToken) {
+          if (refreshToken == null || refreshToken.isEmpty) {
+            _storageService.clearSession().then((_) {
+              handler.next(err);
+            });
+            return;
+          }
 
-        final responseRetry = await _refreshDio.requestUri(
-          requestOptions.uri,
-          data: requestOptions.data,
-          options: Options(
-            method: requestOptions.method,
-            headers: requestOptions.headers,
-            contentType: requestOptions.contentType,
-          ),
-        );
-
-        return handler.resolve(responseRetry);
-      } catch (e) {
-        await _storageService.clearSession();
-        return handler.next(err);
-      }
+          _refreshOrReuse(refreshToken).then((newAccessToken) {
+            requestOptions.headers['Authorization'] = 'Bearer $newAccessToken';
+            _refreshDio.requestUri(
+              requestOptions.uri,
+              data: requestOptions.data,
+              options: Options(
+                method: requestOptions.method,
+                headers: requestOptions.headers,
+                contentType: requestOptions.contentType,
+              ),
+            ).then((responseRetry) {
+              handler.resolve(responseRetry);
+            }).catchError((dynamic e) {
+              handler.next(err);
+            });
+          }).catchError((dynamic e) {
+            if (e is NetworkException) {
+              handler.next(err);
+            } else {
+              _storageService.clearSession().then((_) {
+                handler.next(err);
+              });
+            }
+          });
+        }).catchError((dynamic e) {
+          handler.next(err);
+        });
+      }).catchError((dynamic e) {
+        handler.next(err);
+      });
+      return;
     }
 
     handler.next(err);
+  }
+
+  Future<String> _refreshOrReuse(String refreshToken) async {
+    if (_refreshFuture != null) {
+      final tokenDto = await _refreshFuture!;
+      return tokenDto.accessToken;
+    }
+
+    final completer = Completer<AuthTokenDTO>();
+    _refreshFuture = completer.future;
+
+    try {
+      if (_tokenRefreshHandler == null) {
+        throw StateError('Token refresh handler not set');
+      }
+      final tokenDto = await _tokenRefreshHandler!(refreshToken);
+
+      await _storageService.writeAccessToken(tokenDto.accessToken);
+      final newRefreshToken = tokenDto.refreshToken;
+      if (newRefreshToken != null && newRefreshToken.isNotEmpty) {
+        await _storageService.writeRefreshToken(newRefreshToken);
+      }
+
+      completer.complete(tokenDto);
+      return tokenDto.accessToken;
+    } catch (e) {
+      completer.completeError(e);
+      rethrow;
+    } finally {
+      _refreshFuture = null;
+    }
   }
 }

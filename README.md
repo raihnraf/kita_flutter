@@ -1,12 +1,18 @@
 # PustakaLite — Flutter Mobile App
 
-A production-style Flutter mobile app for the PustakaLite library system. Built with Clean Architecture, Material 3, and `flutter_bloc`.
+Flutter mobile app for the PustakaLite library system technical test. Built with practical Clean Architecture, Material 3, and `flutter_bloc`.
 
 ## Quick Start
 
 ```bash
 flutter pub get
 flutter run
+```
+
+Run tests:
+
+```bash
+flutter test
 ```
 
 ## API Configuration
@@ -45,6 +51,17 @@ flutter run --dart-define=API_HOST=192.168.1.100 \
 ```
 
 
+## Mapping To soal.md
+
+This Flutter app covers the required mobile flows from `soal.md`:
+
+- Authentication: login and register
+- Katalog Buku: list, search, category filtering, stock display
+- Peminjaman: borrow flow with max-3 client rule and stock-zero blocking
+- Pengembalian: active loans with return flow
+- History: transaction history with status rendering
+- Documentation: this README explains run steps and how SOLID is applied
+
 ## Architecture
 
 ```
@@ -66,6 +83,13 @@ lib/
 - **presentation/** — BLoC/Cubit, pages, widgets
 
 DTOs parse API responses in the `data` layer and are mapped to domain entities by repository implementations.
+
+This is a practical Clean Architecture setup for the project scope:
+
+- domain stays free of Flutter and Dio types
+- data handles DTO parsing and remote access
+- presentation handles BLoC/Cubit, pages, and widgets
+- dependencies are wired from `AppBootstrap`
 
 ### State Management
 
@@ -103,7 +127,7 @@ flutter test
 
 | Type    | What's tested                                   |
 |---------|-------------------------------------------------|
-| Unit    | DTO parsing (Book, Transaction, User, AuthToken)|
+| Unit    | DTO parsing (Book, Transaction, ProfileUser, AuthToken) |
 | Unit    | BorrowCubit + ReturnCubit state machine + poll  |
 | BLoC    | AuthBloc login/register/logout flows            |
 | BLoC    | CatalogBloc loading/ready/error states          |
@@ -141,28 +165,29 @@ flutter test
 
 ## SOLID Principles Implementation
 
-To meet the high standards of the technical screening, the codebase strictly adheres to the **SOLID Principles** within its **Clean Architecture** framework:
+The codebase applies SOLID in a practical way that fits the size of this project:
 
 - **Single Responsibility Principle (SRP)**
-  - Each class has a single, well-defined purpose.
-  - Blocs/Cubits (e.g., `BorrowCubit`) only manage UI business state.
-  - Repositories (e.g., [BookRepositoryImpl](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/features/books/data/repositories/book_repository_impl.dart)) focus solely on fetching and mapping API models into domain models.
-  - Raw networking details are relegated to separate remote data sources (e.g., [BookRemoteDataSource](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/features/books/data/datasources/book_remote_data_source.dart)).
+  - `Bloc`/`Cubit` classes manage screen state and user actions.
+  - Repository implementations map DTOs into domain models.
+  - Remote data sources isolate HTTP details from the rest of the app.
 
 - **Open/Closed Principle (OCP)**
-  - Application logic is easily extendable without modifying existing source code.
-  - Themes, routes, and custom widgets are designed to receive configurations or builders rather than hardcoding.
-  - Models like `Transaction` or `Book` are designed to be extended or mapped from various formats without altering their core domain definitions.
+  - Features can be extended by adding new repository implementations, states, or widgets without rewriting unrelated layers.
+  - Themes, routes, and reusable widgets keep presentation concerns modular.
 
 - **Liskov Substitution Principle (LSP)**
-  - Client layers interact with abstractions instead of concrete subclasses.
-  - Any implementation of [BookRepository](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/features/books/domain/repositories/book_repository.dart) (such as a mock repository in tests) can fully substitute for the real implementation without breaking the UI flow.
+  - UI and BLoC layers depend on repository abstractions, so mocked implementations can replace production ones in tests.
 
 - **Interface Segregation Principle (ISP)**
-  - Rather than having a single monolithic `ApiService` or `ApiRepository`, domain repositories are segmented by feature boundaries (e.g., [AuthRepository](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/features/auth/domain/repositories/auth_repository.dart), [BookRepository](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/features/books/domain/repositories/book_repository.dart), [TransactionRepository](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/features/transactions/domain/repositories/transaction_repository.dart)).
-  - Presentation components only depend on the interfaces relevant to their respective features.
+  - Repositories are split by feature boundary: auth, books, transactions, profile.
+  - Presentation code only depends on the interfaces it actually needs.
 
 - **Dependency Inversion Principle (DIP)**
-  - High-level presentation and domain layers do not depend on low-level implementation details (like the `Dio` HTTP library or specific JSON formats). Instead, they depend on repository abstractions.
-  - All repository implementations and data sources are injected from the entry-point composition root using [AppBootstrap](file:///home/raihan/Documents/modela-potentia/kita_flutter/lib/bootstrap/app_bootstrap.dart).
+  - High-level layers depend on abstractions instead of HTTP/storage details.
+  - Repository implementations and data sources are assembled in `AppBootstrap` and injected downward.
 
+## Notes
+
+- JWT enforcement, stock consistency across services, and RabbitMQ are backend concerns and are not fully verifiable from Flutter code alone.
+- UI-level pagination is not implemented because it is not required for the mobile scope in `soal.md`.

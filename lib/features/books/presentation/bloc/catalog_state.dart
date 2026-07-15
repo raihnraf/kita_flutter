@@ -29,11 +29,21 @@ final class CatalogReady extends CatalogState {
     this.total = 0,
     this.sortMode = BookSortMode.default_,
     this.categories = const [],
+    this.page = 1,
+    this.hasReachedMax = false,
+    this.isLoadMoreRunning = false,
+    this.query,
+    this.category,
   });
 
   final List<Book> books;
   final int total;
   final BookSortMode sortMode;
+  final int page;
+  final bool hasReachedMax;
+  final bool isLoadMoreRunning;
+  final String? query;
+  final String? category;
 
   @override
   final List<String> categories;
@@ -43,17 +53,37 @@ final class CatalogReady extends CatalogState {
     int? total,
     BookSortMode? sortMode,
     List<String>? categories,
+    int? page,
+    bool? hasReachedMax,
+    bool? isLoadMoreRunning,
+    String? query,
+    String? category,
   }) {
     return CatalogReady(
       books: books ?? this.books,
       total: total ?? this.total,
       sortMode: sortMode ?? this.sortMode,
       categories: categories ?? this.categories,
+      page: page ?? this.page,
+      hasReachedMax: hasReachedMax ?? this.hasReachedMax,
+      isLoadMoreRunning: isLoadMoreRunning ?? this.isLoadMoreRunning,
+      query: query ?? this.query,
+      category: category ?? this.category,
     );
   }
 
   @override
-  List<Object?> get props => [books, total, sortMode, categories];
+  List<Object?> get props => [
+        books,
+        total,
+        sortMode,
+        categories,
+        page,
+        hasReachedMax,
+        isLoadMoreRunning,
+        query,
+        category,
+      ];
 }
 
 final class CatalogError extends CatalogState {

@@ -1,4 +1,5 @@
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../core/error/app_exception.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_data_source.dart';
 
@@ -24,7 +25,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _remoteDataSource.validateToken();
       return true;
-    } catch (_) {
+    } on AuthException {
       return false;
     }
   }

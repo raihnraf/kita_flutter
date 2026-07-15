@@ -1,8 +1,11 @@
+import 'package:dio/dio.dart';
+
+import '../../../../core/error/app_exception.dart';
 import '../../../../core/network/api_client.dart';
-import '../../../auth/data/dto/user_dto.dart';
+import '../dto/profile_user_dto.dart';
 
 abstract class ProfileRemoteDataSource {
-  Future<UserDTO> getProfile();
+  Future<ProfileUserDTO> getProfile();
 }
 
 class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
@@ -11,11 +14,22 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
   final ApiClient apiClient;
 
   @override
-  Future<UserDTO> getProfile() async {
-    final uri = apiClient.resolve(ApiService.identity, '/api/v1/users/me');
-    final response = await apiClient.dio.getUri(uri);
-    final raw = response.data as Map<String, dynamic>;
-    final data = raw['data'] as Map<String, dynamic>;
-    return UserDTO.fromJson(data);
+  Future<ProfileUserDTO> getProfile() async {
+    try {
+      final uri = apiClient.resolve(ApiService.identity, '/api/v1/users/me');
+      final response = await apiClient.dio.getUri(uri);
+      final raw = response.data as Map<String, dynamic>;
+      final data = raw['data'] as Map<String, dynamic>;
+      return ProfileUserDTO.fromJson(data);
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionError) {
+        throw const NetworkException('Gagal terhubung ke server');
+      }
+      throw ServerException(
+        extractErrorMessage(e, 'Gagal memuat profil'),
+      );
+    }
   }
 }

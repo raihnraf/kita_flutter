@@ -18,8 +18,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
   }
 
   @override
-  Future<List<HistoryTransaction>> getHistory() async {
-    final dtos = await _remoteDataSource.getHistory();
+  Future<List<HistoryTransaction>> getHistory({int page = 1, int perPage = 20}) async {
+    final dtos = await _remoteDataSource.getHistory(page: page, perPage: perPage);
     return dtos.map(_toHistory).toList();
   }
 

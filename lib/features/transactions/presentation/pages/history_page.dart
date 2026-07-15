@@ -4,8 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/utils/dashboard_refresh_notifier.dart';
+import '../../domain/models/transaction.dart';
 import '../bloc/history_bloc.dart';
 import '../widgets/history_card.dart';
+import '../../../../core/widgets/app_error_widget.dart';
 
 class HistoryPage extends StatelessWidget {
   const HistoryPage({super.key});
@@ -29,9 +31,12 @@ class _HistoryView extends StatefulWidget {
 }
 
 class _HistoryViewState extends State<_HistoryView> {
+  final _scrollController = ScrollController();
+
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<DashboardRefreshNotifier>().addListener(_refresh);
     });
@@ -40,11 +45,25 @@ class _HistoryViewState extends State<_HistoryView> {
   @override
   void dispose() {
     context.read<DashboardRefreshNotifier>().removeListener(_refresh);
+    _scrollController.dispose();
     super.dispose();
   }
 
   void _refresh() {
     context.read<HistoryBloc>().add(const HistoryRequested());
+  }
+
+  void _onScroll() {
+    if (_isBottom) {
+      context.read<HistoryBloc>().add(const HistoryNextPageRequested());
+    }
+  }
+
+  bool get _isBottom {
+    if (!_scrollController.hasClients) return false;
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    final currentScroll = _scrollController.offset;
+    return currentScroll >= (maxScroll * 0.9);
   }
 
   @override
@@ -60,8 +79,17 @@ class _HistoryViewState extends State<_HistoryView> {
             HistoryLoading() => const Center(
                 child: CircularProgressIndicator(),
               ),
-            HistoryReady(:final transactions) =>
-              _buildHistoryList(context, transactions),
+            HistoryReady(
+              :final transactions,
+              :final hasReachedMax,
+              :final isLoadMoreRunning
+            ) =>
+              _buildHistoryList(
+                context,
+                transactions,
+                hasReachedMax,
+                isLoadMoreRunning,
+              ),
             HistoryError(:final message) =>
               _buildErrorState(context, message),
           };
@@ -70,73 +98,68 @@ class _HistoryViewState extends State<_HistoryView> {
     );
   }
 
-  Widget _buildHistoryList(BuildContext context, transactions) {
+  Widget _buildHistoryList(
+    BuildContext context,
+    List<HistoryTransaction> transactions,
+    bool hasReachedMax,
+    bool isLoadMoreRunning,
+  ) {
+    final hasLoader = !hasReachedMax || isLoadMoreRunning;
+
     return RefreshIndicator(
       onRefresh: () async {
         context.read<HistoryBloc>().add(const HistoryRequested());
       },
-      child: ListView(
+      child: ListView.builder(
+        controller: _scrollController,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.lg,
         ),
-        children: [
-          Text(
-            'Riwayat Transaksi',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          if (transactions.isEmpty)
-            const _EmptyState()
-          else
-            ...transactions.map<Widget>((tx) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: HistoryCard(transaction: tx),
-              );
-            }),
-          const SizedBox(height: 80),
-        ],
+        itemCount: transactions.isEmpty
+            ? 2
+            : (transactions.length + 1 + (hasLoader ? 1 : 0)),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+              child: Text(
+                'Riwayat Transaksi',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            );
+          }
+          if (transactions.isEmpty) {
+            return const _EmptyState();
+          }
+          if (index == transactions.length + 1) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+              child: Center(
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            );
+          }
+          final tx = transactions[index - 1];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: HistoryCard(transaction: tx),
+          );
+        },
       ),
     );
   }
 
   Widget _buildErrorState(BuildContext context, String message) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: 48,
-              color: AppColors.error.withOpacity(0.7),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Gagal memuat riwayat',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.onSurfaceVariant.withOpacity(0.7),
-                  ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton.icon(
-              onPressed: _refresh,
-              icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('Coba Lagi'),
-            ),
-          ],
-        ),
-      ),
+    return AppErrorWidget(
+      title: 'Gagal memuat riwayat',
+      message: message,
+      onRetry: _refresh,
+      onRefresh: () async => _refresh(),
     );
   }
 }

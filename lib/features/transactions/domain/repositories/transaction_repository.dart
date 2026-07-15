@@ -2,7 +2,7 @@ import '../models/transaction.dart';
 
 abstract class TransactionRepository {
   Future<List<Loan>> getActiveLoans();
-  Future<List<HistoryTransaction>> getHistory();
+  Future<List<HistoryTransaction>> getHistory({int page = 1, int perPage = 20});
 
   Future<Loan> borrowBook({
     required String bookId,

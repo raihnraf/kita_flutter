@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kita_flutter/features/auth/data/dto/auth_token_dto.dart';
-import 'package:kita_flutter/features/auth/data/dto/user_dto.dart';
 import 'package:kita_flutter/features/books/data/dto/book_dto.dart';
+import 'package:kita_flutter/features/profile/data/dto/profile_user_dto.dart';
 import 'package:kita_flutter/features/transactions/data/dto/transaction_dto.dart';
 
 void main() {
@@ -28,7 +28,7 @@ void main() {
     });
   });
 
-  group('UserDTO', () {
+  group('ProfileUserDTO', () {
     test('fromJson parses all fields', () {
       final json = {
         'full_name': 'Budi Santoso',
@@ -36,7 +36,7 @@ void main() {
         'active_loans_count': 2,
       };
 
-      final dto = UserDTO.fromJson(json);
+      final dto = ProfileUserDTO.fromJson(json);
 
       expect(dto.fullName, 'Budi Santoso');
       expect(dto.email, 'budi@email.com');
@@ -44,7 +44,7 @@ void main() {
     });
 
     test('fromJson defaults missing fields', () {
-      final dto = UserDTO.fromJson({});
+      final dto = ProfileUserDTO.fromJson({});
 
       expect(dto.fullName, '');
       expect(dto.email, '');

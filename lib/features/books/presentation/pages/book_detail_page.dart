@@ -128,17 +128,11 @@ class _BookDetailContent extends StatelessWidget {
         children: [
           CustomScrollView(
             slivers: [
-              SliverAppBar(
+               SliverAppBar(
                 leading: IconButton(
                   icon: const Icon(Icons.arrow_back),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
-                actions: [
-                  IconButton(
-                    icon: const Icon(Icons.more_vert),
-                    onPressed: () {},
-                  ),
-                ],
                 pinned: true,
               ),
               SliverToBoxAdapter(
@@ -231,15 +225,72 @@ class _BorrowBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final borrowState = context.watch<BorrowCubit>().state;
-    final borrowStatus = borrowState.status;
-    final activeLoanCount = borrowState.activeLoanCount;
-    final atMaxLoans = activeLoanCount >= _maxLoans;
     final outOfStock = !book.isAvailable;
-    final isProcessing = borrowStatus == BorrowStatus.submitting ||
-        borrowStatus == BorrowStatus.pendingRemote;
-    final isCompleted = borrowStatus == BorrowStatus.completed;
-    final isFailed = borrowStatus == BorrowStatus.failed;
-    final isDisabled = outOfStock || atMaxLoans || isProcessing || isCompleted;
+
+    final (
+      :activeLoanCount,
+      :activeLoanCountLoaded,
+      :activeLoanCountLoadFailed,
+      :isProcessing,
+      :isCompleted,
+      :isFailed,
+      :errorMessage,
+    ) = switch (borrowState) {
+      BorrowIdle s => (
+        activeLoanCount: s.activeLoanCount,
+        activeLoanCountLoaded: s.activeLoanCountLoaded,
+        activeLoanCountLoadFailed: s.activeLoanCountLoadFailed,
+        isProcessing: false,
+        isCompleted: false,
+        isFailed: false,
+        errorMessage: null,
+      ),
+      BorrowSubmitting s => (
+        activeLoanCount: s.activeLoanCount,
+        activeLoanCountLoaded: true,
+        activeLoanCountLoadFailed: false,
+        isProcessing: true,
+        isCompleted: false,
+        isFailed: false,
+        errorMessage: null,
+      ),
+      BorrowPending s => (
+        activeLoanCount: s.activeLoanCount,
+        activeLoanCountLoaded: true,
+        activeLoanCountLoadFailed: false,
+        isProcessing: true,
+        isCompleted: false,
+        isFailed: false,
+        errorMessage: null,
+      ),
+      BorrowCompleted s => (
+        activeLoanCount: s.activeLoanCount,
+        activeLoanCountLoaded: true,
+        activeLoanCountLoadFailed: false,
+        isProcessing: false,
+        isCompleted: true,
+        isFailed: false,
+        errorMessage: null,
+      ),
+      BorrowFailed s => (
+        activeLoanCount: s.activeLoanCount,
+        activeLoanCountLoaded: true,
+        activeLoanCountLoadFailed: false,
+        isProcessing: false,
+        isCompleted: false,
+        isFailed: true,
+        errorMessage: s.errorMessage,
+      ),
+    };
+
+    final isAlreadyBorrowed = borrowState.activeBookIds.contains(book.id);
+    final atMaxLoans = activeLoanCount >= _maxLoans;
+    final isDisabled = !activeLoanCountLoaded ||
+        outOfStock ||
+        atMaxLoans ||
+        isProcessing ||
+        isCompleted ||
+        isAlreadyBorrowed;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(
@@ -267,11 +318,13 @@ class _BorrowBottomBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (isFailed && borrowState.errorMessage != null)
+              if ((isFailed && errorMessage != null) || activeLoanCountLoadFailed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.xs),
                   child: Text(
-                    borrowState.errorMessage!,
+                    activeLoanCountLoadFailed
+                        ? 'Gagal memuat status peminjaman'
+                        : errorMessage!,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: AppColors.error,
@@ -284,7 +337,7 @@ class _BorrowBottomBar extends StatelessWidget {
                   label: 'Buku berhasil dipinjam',
                   color: AppColors.successForeground,
                 )
-              else if (borrowStatus == BorrowStatus.pendingRemote)
+              else if (isProcessing && !isCompleted)
                 const _StatusRow(
                   icon: Icons.hourglass_empty,
                   label: 'Menunggu konfirmasi...',
@@ -295,24 +348,40 @@ class _BorrowBottomBar extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      atMaxLoans ? Icons.warning_amber : Icons.info,
+                      isAlreadyBorrowed
+                          ? Icons.check_circle_outline
+                          : atMaxLoans
+                              ? Icons.warning_amber
+                              : activeLoanCountLoadFailed
+                                  ? Icons.error_outline
+                                  : !activeLoanCountLoaded
+                                      ? Icons.hourglass_empty
+                                      : Icons.info,
                       size: 16,
-                      color: atMaxLoans
-                          ? AppColors.warningForeground
-                          : AppColors.onSurfaceVariant,
+                      color: isAlreadyBorrowed
+                          ? AppColors.successForeground
+                          : atMaxLoans || activeLoanCountLoadFailed
+                              ? AppColors.warningForeground
+                              : AppColors.onSurfaceVariant,
                     ),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
-                      atMaxLoans
-                          ? 'Sudah mencapai maksimal 3 buku'
-                          : outOfStock
-                              ? 'Stok buku habis'
-                              : 'Maksimal pinjam 3 buku',
+                      activeLoanCountLoadFailed
+                          ? 'Gagal memuat status peminjaman.'
+                          : !activeLoanCountLoaded
+                              ? 'Memeriksa status peminjaman...'
+                              : isAlreadyBorrowed
+                                  ? 'Buku ini sedang Anda pinjam'
+                                  : atMaxLoans
+                                      ? 'Sudah mencapai maksimal 3 buku'
+                                      : outOfStock
+                                          ? 'Stok buku habis'
+                                          : 'Maksimal pinjam 3 buku',
                       style: Theme.of(context)
                           .textTheme
                           .labelSmall
                           ?.copyWith(
-                            color: atMaxLoans
+                            color: atMaxLoans || activeLoanCountLoadFailed
                                 ? AppColors.warningForeground
                                 : AppColors.onSurfaceVariant,
                           ),
@@ -326,12 +395,25 @@ class _BorrowBottomBar extends StatelessWidget {
                   icon: const Icon(Icons.arrow_back, size: 18),
                   label: const Text('Kembali ke Katalog'),
                 )
+              else if (activeLoanCountLoadFailed)
+                FilledButton.icon(
+                  onPressed: () {
+                    context.read<BorrowCubit>().loadActiveLoans();
+                  },
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Coba Lagi'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                )
               else if (isFailed)
                 FilledButton.icon(
                   onPressed: () {
                     context.read<BorrowCubit>().borrow(
                           book: book,
-                          activeLoanCount: activeLoanCount,
                         );
                   },
                   icon: const Icon(Icons.refresh, size: 18),
@@ -350,7 +432,6 @@ class _BorrowBottomBar extends StatelessWidget {
                       : () {
                           context.read<BorrowCubit>().borrow(
                                 book: book,
-                                activeLoanCount: activeLoanCount,
                               );
                         },
                   icon: isProcessing
@@ -364,7 +445,11 @@ class _BorrowBottomBar extends StatelessWidget {
                         )
                       : const Icon(Icons.menu_book),
                   label: Text(
-                    isProcessing ? 'Memproses...' : 'Pinjam Buku',
+                    isProcessing
+                        ? 'Memproses...'
+                        : isAlreadyBorrowed
+                            ? 'Sudah Dipinjam'
+                            : 'Pinjam Buku',
                   ),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),

@@ -7,3 +7,7 @@ sealed class HistoryEvent {
 final class HistoryRequested extends HistoryEvent {
   const HistoryRequested();
 }
+
+final class HistoryNextPageRequested extends HistoryEvent {
+  const HistoryNextPageRequested();
+}

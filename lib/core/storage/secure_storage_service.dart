@@ -33,4 +33,8 @@ class SecureStorageService {
     await _storage.deleteAll();
     _sessionExpiredController.add(null);
   }
+
+  Future<void> dispose() async {
+    await _sessionExpiredController.close();
+  }
 }

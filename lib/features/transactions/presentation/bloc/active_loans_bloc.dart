@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/error/app_exception.dart';
 import '../../domain/models/transaction.dart';
 import '../../domain/repositories/transaction_repository.dart';
 
@@ -29,8 +30,10 @@ class ActiveLoansBloc extends Bloc<ActiveLoansEvent, ActiveLoansState> {
     try {
       final loans = await _transactionRepository.getActiveLoans();
       emit(ActiveLoansReady(loans: loans));
+    } on AppException catch (e) {
+      emit(ActiveLoansError(message: e.message));
     } catch (e) {
-      emit(ActiveLoansError(message: e.toString()));
+      emit(const ActiveLoansError(message: 'Terjadi kesalahan yang tidak diketahui'));
     }
   }
 }

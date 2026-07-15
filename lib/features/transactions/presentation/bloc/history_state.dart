@@ -16,12 +16,34 @@ final class HistoryLoading extends HistoryState {
 }
 
 final class HistoryReady extends HistoryState {
-  const HistoryReady({required this.transactions});
+  const HistoryReady({
+    required this.transactions,
+    this.page = 1,
+    this.hasReachedMax = false,
+    this.isLoadMoreRunning = false,
+  });
 
   final List<HistoryTransaction> transactions;
+  final int page;
+  final bool hasReachedMax;
+  final bool isLoadMoreRunning;
+
+  HistoryReady copyWith({
+    List<HistoryTransaction>? transactions,
+    int? page,
+    bool? hasReachedMax,
+    bool? isLoadMoreRunning,
+  }) {
+    return HistoryReady(
+      transactions: transactions ?? this.transactions,
+      page: page ?? this.page,
+      hasReachedMax: hasReachedMax ?? this.hasReachedMax,
+      isLoadMoreRunning: isLoadMoreRunning ?? this.isLoadMoreRunning,
+    );
+  }
 
   @override
-  List<Object?> get props => [transactions];
+  List<Object?> get props => [transactions, page, hasReachedMax, isLoadMoreRunning];
 }
 
 final class HistoryError extends HistoryState {

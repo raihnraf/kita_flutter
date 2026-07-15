@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
 
-import '../../features/auth/domain/models/auth_notifier.dart';
+import '../../core/auth/auth_state_notifier.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/register_page.dart';
 import '../../features/auth/presentation/pages/splash_page.dart';
@@ -23,10 +23,10 @@ final class AppRouteName {
 }
 
 class AppRouter {
-  AppRouter({required AuthNotifier authNotifier})
+  AppRouter({required AuthStateNotifier authNotifier})
     : _authNotifier = authNotifier;
 
-  final AuthNotifier _authNotifier;
+  final AuthStateNotifier _authNotifier;
 
   late final GoRouter router = GoRouter(
     refreshListenable: _authNotifier,

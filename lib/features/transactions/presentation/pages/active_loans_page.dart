@@ -9,6 +9,7 @@ import '../../domain/repositories/transaction_repository.dart';
 import '../bloc/active_loans_bloc.dart';
 import '../cubit/return_cubit.dart';
 import '../widgets/loan_card.dart';
+import '../../../../core/widgets/app_error_widget.dart';
 
 class ActiveLoansPage extends StatelessWidget {
   const ActiveLoansPage({super.key});
@@ -94,12 +95,39 @@ class _LoansViewState extends State<_LoansView> {
 
   Widget _buildLoanList(BuildContext context, List<Loan> loans) {
     final returnState = context.watch<ReturnCubit>().state;
-    final isReturnProcessing = returnState.status == ReturnStatus.submitting ||
-        returnState.status == ReturnStatus.pendingRemote;
+    final (
+      :isReturnProcessing,
+      :returningLoanId,
+      :returnErrorMessage,
+    ) = switch (returnState) {
+      ReturnSubmitting s => (
+        isReturnProcessing: true,
+        returningLoanId: s.loanId,
+        returnErrorMessage: null,
+      ),
+      ReturnPending s => (
+        isReturnProcessing: true,
+        returningLoanId: s.loanId,
+        returnErrorMessage: null,
+      ),
+      ReturnFailed s => (
+        isReturnProcessing: false,
+        returningLoanId: s.loanId,
+        returnErrorMessage: s.errorMessage,
+      ),
+      _ => (
+        isReturnProcessing: false,
+        returningLoanId: null,
+        returnErrorMessage: null,
+      ),
+    };
 
     return RefreshIndicator(
       onRefresh: () async {
         context.read<ActiveLoansBloc>().refresh();
+        if (context.mounted) {
+          context.read<ReturnCubit>().reset();
+        }
       },
       child: ListView(
         padding: const EdgeInsets.symmetric(
@@ -124,17 +152,16 @@ class _LoansViewState extends State<_LoansView> {
           else
             ...loans.map((loan) {
               final isThisLoanReturning = isReturnProcessing &&
-                  loan.id == returnState.returningLoanId;
-              final isLoanError = returnState.status == ReturnStatus.failed &&
-                  loan.id == returnState.returningLoanId;
+                  loan.id == returningLoanId;
+              final isLoanError = returnErrorMessage != null &&
+                  loan.id == returningLoanId;
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.md),
                 child: LoanCard(
                   loan: loan,
                   isProcessing: isThisLoanReturning,
-                  errorMessage:
-                      isLoanError ? returnState.errorMessage : null,
+                  errorMessage: isLoanError ? returnErrorMessage : null,
                   onReturn: loan.status == TransactionStatus.active
                       ? () => context
                           .read<ReturnCubit>()
@@ -150,43 +177,15 @@ class _LoansViewState extends State<_LoansView> {
   }
 
   Widget _buildErrorState(BuildContext context, String message) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: 48,
-              color: AppColors.error.withOpacity(0.7),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Gagal memuat pinjaman',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.onSurfaceVariant.withOpacity(0.7),
-                  ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton.icon(
-              onPressed: () {
-                context.read<ActiveLoansBloc>().refresh();
-              },
-              icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('Coba Lagi'),
-            ),
-          ],
-        ),
-      ),
+    return AppErrorWidget(
+      title: 'Gagal memuat pinjaman',
+      message: message,
+      onRetry: () {
+        context.read<ActiveLoansBloc>().refresh();
+      },
+      onRefresh: () async {
+        context.read<ActiveLoansBloc>().refresh();
+      },
     );
   }
 }

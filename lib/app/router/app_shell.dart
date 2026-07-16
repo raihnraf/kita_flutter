@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 class AppShell extends StatelessWidget {
-  const AppShell({required this.navigationShell, super.key});
+  const AppShell({required this.child, super.key});
 
-  final StatefulNavigationShell navigationShell;
+  final Widget child;
 
   static const _destinations = <NavigationDestination>[
     NavigationDestination(
@@ -29,18 +29,23 @@ class AppShell extends StatelessWidget {
     ),
   ];
 
+  static const _routes = ['/catalog', '/loans', '/history', '/profile'];
+
+  int _currentIndex(BuildContext context) {
+    final location = GoRouterState.of(context).matchedLocation;
+    final index = _routes.indexOf(location);
+    return index == -1 ? 0 : index;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: navigationShell,
+      body: child,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
+        selectedIndex: _currentIndex(context),
         destinations: _destinations,
         onDestinationSelected: (index) {
-          navigationShell.goBranch(
-            index,
-            initialLocation: index == navigationShell.currentIndex,
-          );
+          context.go(_routes[index]);
         },
       ),
     );

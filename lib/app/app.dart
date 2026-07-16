@@ -37,6 +37,20 @@ class PustakaLiteApp extends StatefulWidget {
 }
 
 class _PustakaLiteAppState extends State<PustakaLiteApp> {
+  late final AuthBloc _authBloc;
+
+  @override
+  void initState() {
+    super.initState();
+    _authBloc = AuthBloc(authRepository: widget.authRepository);
+  }
+
+  @override
+  void dispose() {
+    _authBloc.close();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
@@ -57,21 +71,17 @@ class _PustakaLiteAppState extends State<PustakaLiteApp> {
           value: widget.dashboardRefreshNotifier,
         ),
       ],
-      child: Builder(
-        builder: (context) => BlocProvider<AuthBloc>(
-          create: (_) => AuthBloc(
-            authRepository: context.read<AuthRepository>(),
-          ),
-          child: BlocListener<AuthBloc, AuthState>(
-            listener: (_, state) {
-              widget.authNotifier.isAuthenticated = state is Authenticated;
-            },
-            child: MaterialApp.router(
-              title: 'PustakaLite',
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.light(),
-              routerConfig: widget.appRouter.router,
-            ),
+      child: BlocProvider<AuthBloc>.value(
+        value: _authBloc,
+        child: BlocListener<AuthBloc, AuthState>(
+          listener: (_, state) {
+            widget.authNotifier.isAuthenticated = state is Authenticated;
+          },
+          child: MaterialApp.router(
+            title: 'PustakaLite',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            routerConfig: widget.appRouter.router,
           ),
         ),
       ),

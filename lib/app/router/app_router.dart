@@ -67,46 +67,30 @@ class AppRouter {
         name: AppRouteName.register,
         builder: (context, state) => const RegisterPage(),
       ),
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) {
-          return AppShell(navigationShell: navigationShell);
+      ShellRoute(
+        builder: (context, state, child) {
+          return AppShell(child: child);
         },
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/catalog',
-                name: AppRouteName.catalog,
-                builder: (context, state) => const CatalogPage(),
-              ),
-            ],
+        routes: [
+          GoRoute(
+            path: '/catalog',
+            name: AppRouteName.catalog,
+            builder: (context, state) => const CatalogPage(),
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/loans',
-                name: AppRouteName.loans,
-                builder: (context, state) => const ActiveLoansPage(),
-              ),
-            ],
+          GoRoute(
+            path: '/loans',
+            name: AppRouteName.loans,
+            builder: (context, state) => const ActiveLoansPage(),
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/history',
-                name: AppRouteName.history,
-                builder: (context, state) => const HistoryPage(),
-              ),
-            ],
+          GoRoute(
+            path: '/history',
+            name: AppRouteName.history,
+            builder: (context, state) => const HistoryPage(),
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/profile',
-                name: AppRouteName.profile,
-                builder: (context, state) => const ProfilePage(),
-              ),
-            ],
+          GoRoute(
+            path: '/profile',
+            name: AppRouteName.profile,
+            builder: (context, state) => const ProfilePage(),
           ),
         ],
       ),

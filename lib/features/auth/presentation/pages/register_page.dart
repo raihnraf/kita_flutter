@@ -15,7 +15,6 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
-  final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -33,8 +32,9 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+  void _submit(BuildContext formContext) {
+    final form = Form.of(formContext);
+    if (!(form.validate())) return;
     context.read<AuthBloc>().add(
           AuthRegisterRequested(
             fullName: _nameController.text.trim(),
@@ -120,141 +120,147 @@ class _RegisterPageState extends State<RegisterPage> {
                               builder: (context, state) {
                                 final isLoading = state is AuthLoading;
                                 return Form(
-                                  key: _formKey,
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Buat Akun Baru',
-                                        style: textTheme.headlineSmall?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(height: AppSpacing.xs),
-                                      Text(
-                                        'Isi detail di bawah ini untuk mendaftar.',
-                                        style: textTheme.bodyMedium?.copyWith(
-                                          color: AppColors.onSurfaceVariant,
-                                        ),
-                                      ),
-                                      const SizedBox(height: AppSpacing.xl),
-                                      TextFormField(
-                                        controller: _nameController,
-                                        textInputAction: TextInputAction.next,
-                                        style: textTheme.bodyLarge,
-                                        decoration: const InputDecoration(
-                                          labelText: 'Nama Lengkap',
-                                          prefixIcon: Icon(Icons.person_outline),
-                                        ),
-                                        validator: (v) {
-                                          if (v == null || v.trim().isEmpty) {
-                                            return 'Nama lengkap wajib diisi';
-                                          }
-                                          return null;
-                                        },
-                                      ),
-                                      const SizedBox(height: AppSpacing.md),
-                                      TextFormField(
-                                        controller: _emailController,
-                                        keyboardType: TextInputType.emailAddress,
-                                        textInputAction: TextInputAction.next,
-                                        style: textTheme.bodyLarge,
-                                        decoration: const InputDecoration(
-                                          labelText: 'Alamat Email',
-                                          hintText: 'nama@email.com',
-                                          prefixIcon: Icon(Icons.mail_outline),
-                                        ),
-                                        validator: (v) {
-                                          if (v == null || v.trim().isEmpty) {
-                                            return 'Email wajib diisi';
-                                          }
-                                          if (!v.contains('@')) {
-                                            return 'Format email tidak valid';
-                                          }
-                                          return null;
-                                        },
-                                      ),
-                                      const SizedBox(height: AppSpacing.md),
-                                      TextFormField(
-                                        controller: _passwordController,
-                                        obscureText: _obscurePassword,
-                                        textInputAction: TextInputAction.next,
-                                        style: textTheme.bodyLarge,
-                                        decoration: InputDecoration(
-                                          labelText: 'Kata Sandi',
-                                          prefixIcon: const Icon(Icons.lock_outline),
-                                          suffixIcon: IconButton(
-                                            onPressed: () => setState(
-                                                () => _obscurePassword = !_obscurePassword),
-                                            icon: Icon(
-                                              _obscurePassword
-                                                  ? Icons.visibility_off
-                                                  : Icons.visibility,
-                                              size: 20,
-                                              color: AppColors.onSurfaceVariant,
-                                            ),
+                                  child: Builder(
+                                    builder: (formContext) => Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Buat Akun Baru',
+                                          style: textTheme.headlineSmall?.copyWith(
+                                            fontWeight: FontWeight.bold,
                                           ),
                                         ),
-                                        validator: (v) {
-                                          if (v == null || v.isEmpty) {
-                                            return 'Kata sandi wajib diisi';
-                                          }
-                                          if (v.length < 6) {
-                                            return 'Minimal 6 karakter';
-                                          }
-                                          return null;
-                                        },
-                                      ),
-                                      const SizedBox(height: AppSpacing.md),
-                                      TextFormField(
-                                        controller: _confirmController,
-                                        obscureText: _obscureConfirmPassword,
-                                        textInputAction: TextInputAction.done,
-                                        style: textTheme.bodyLarge,
-                                        decoration: InputDecoration(
-                                          labelText: 'Konfirmasi Kata Sandi',
-                                          prefixIcon: const Icon(Icons.key_outlined),
-                                          suffixIcon: IconButton(
-                                            onPressed: () => setState(
-                                                () => _obscureConfirmPassword = !_obscureConfirmPassword),
-                                            icon: Icon(
-                                              _obscureConfirmPassword
-                                                  ? Icons.visibility_off
-                                                  : Icons.visibility,
-                                              size: 20,
-                                              color: AppColors.onSurfaceVariant,
-                                            ),
+                                        const SizedBox(height: AppSpacing.xs),
+                                        Text(
+                                          'Isi detail di bawah ini untuk mendaftar.',
+                                          style: textTheme.bodyMedium?.copyWith(
+                                            color: AppColors.onSurfaceVariant,
                                           ),
                                         ),
-                                        validator: (v) {
-                                          if (v == null || v.isEmpty) {
-                                            return 'Konfirmasi kata sandi wajib diisi';
-                                          }
-                                          if (v != _passwordController.text) {
-                                            return 'Kata sandi tidak cocok';
-                                          }
-                                          return null;
-                                        },
-                                        onFieldSubmitted: (_) => _submit(),
-                                      ),
-                                      const SizedBox(height: AppSpacing.xl),
-                                      SizedBox(
-                                        width: double.infinity,
-                                        child: FilledButton(
-                                          onPressed: isLoading ? null : _submit,
-                                          child: isLoading
-                                              ? const SizedBox(
-                                                  width: 20,
-                                                  height: 20,
-                                                  child: CircularProgressIndicator(
-                                                    strokeWidth: 2,
-                                                    color: AppColors.onPrimary,
-                                                  ),
-                                                )
-                                              : const Text('Daftar'),
+                                        const SizedBox(height: AppSpacing.xl),
+                                        TextFormField(
+                                          controller: _nameController,
+                                          textInputAction: TextInputAction.next,
+                                          style: textTheme.bodyLarge,
+                                          decoration: const InputDecoration(
+                                            labelText: 'Nama Lengkap',
+                                            prefixIcon: Icon(Icons.person_outline),
+                                          ),
+                                          validator: (v) {
+                                            if (v == null || v.trim().isEmpty) {
+                                              return 'Nama lengkap wajib diisi';
+                                            }
+                                            return null;
+                                          },
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(height: AppSpacing.md),
+                                        TextFormField(
+                                          controller: _emailController,
+                                          keyboardType: TextInputType.emailAddress,
+                                          textInputAction: TextInputAction.next,
+                                          style: textTheme.bodyLarge,
+                                          decoration: const InputDecoration(
+                                            labelText: 'Alamat Email',
+                                            hintText: 'nama@email.com',
+                                            prefixIcon: Icon(Icons.mail_outline),
+                                          ),
+                                          validator: (v) {
+                                            if (v == null || v.trim().isEmpty) {
+                                              return 'Email wajib diisi';
+                                            }
+                                            if (!v.contains('@')) {
+                                              return 'Format email tidak valid';
+                                            }
+                                            return null;
+                                          },
+                                        ),
+                                        const SizedBox(height: AppSpacing.md),
+                                        TextFormField(
+                                          controller: _passwordController,
+                                          obscureText: _obscurePassword,
+                                          textInputAction: TextInputAction.next,
+                                          style: textTheme.bodyLarge,
+                                          decoration: InputDecoration(
+                                            labelText: 'Kata Sandi',
+                                            prefixIcon: const Icon(Icons.lock_outline),
+                                            suffixIcon: IconButton(
+                                              onPressed: () => setState(
+                                                () => _obscurePassword = !_obscurePassword,
+                                              ),
+                                              icon: Icon(
+                                                _obscurePassword
+                                                    ? Icons.visibility_off
+                                                    : Icons.visibility,
+                                                size: 20,
+                                                color: AppColors.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                          validator: (v) {
+                                            if (v == null || v.isEmpty) {
+                                              return 'Kata sandi wajib diisi';
+                                            }
+                                            if (v.length < 6) {
+                                              return 'Minimal 6 karakter';
+                                            }
+                                            return null;
+                                          },
+                                        ),
+                                        const SizedBox(height: AppSpacing.md),
+                                        TextFormField(
+                                          controller: _confirmController,
+                                          obscureText: _obscureConfirmPassword,
+                                          textInputAction: TextInputAction.done,
+                                          style: textTheme.bodyLarge,
+                                          decoration: InputDecoration(
+                                            labelText: 'Konfirmasi Kata Sandi',
+                                            prefixIcon: const Icon(Icons.key_outlined),
+                                            suffixIcon: IconButton(
+                                              onPressed: () => setState(
+                                                () => _obscureConfirmPassword =
+                                                    !_obscureConfirmPassword,
+                                              ),
+                                              icon: Icon(
+                                                _obscureConfirmPassword
+                                                    ? Icons.visibility_off
+                                                    : Icons.visibility,
+                                                size: 20,
+                                                color: AppColors.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                          validator: (v) {
+                                            if (v == null || v.isEmpty) {
+                                              return 'Konfirmasi kata sandi wajib diisi';
+                                            }
+                                            if (v != _passwordController.text) {
+                                              return 'Kata sandi tidak cocok';
+                                            }
+                                            return null;
+                                          },
+                                          onFieldSubmitted: (_) => _submit(formContext),
+                                        ),
+                                        const SizedBox(height: AppSpacing.xl),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: FilledButton(
+                                            onPressed: isLoading
+                                                ? null
+                                                : () => _submit(formContext),
+                                            child: isLoading
+                                                ? const SizedBox(
+                                                    width: 20,
+                                                    height: 20,
+                                                    child: CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: AppColors.onPrimary,
+                                                    ),
+                                                  )
+                                                : const Text('Daftar'),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 );
                               },

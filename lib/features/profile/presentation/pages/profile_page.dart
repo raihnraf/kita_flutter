@@ -32,17 +32,20 @@ class _ProfileView extends StatefulWidget {
 }
 
 class _ProfileViewState extends State<_ProfileView> {
+  late final DashboardRefreshNotifier _refreshNotifier;
+
   @override
   void initState() {
     super.initState();
+    _refreshNotifier = context.read<DashboardRefreshNotifier>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<DashboardRefreshNotifier>().addListener(_refresh);
+      _refreshNotifier.addListener(_refresh);
     });
   }
 
   @override
   void dispose() {
-    context.read<DashboardRefreshNotifier>().removeListener(_refresh);
+    _refreshNotifier.removeListener(_refresh);
     super.dispose();
   }
 
